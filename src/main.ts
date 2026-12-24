@@ -19,6 +19,7 @@ const under = $('under');
 const openLog = $<HTMLButtonElement>('open-log');
 const dayCount = $('day-count');
 const logCard = $<HTMLDialogElement>('log');
+const themeColor = document.querySelector('meta[name="theme-color"]');
 
 const player = new Player();
 let log = store.read();
@@ -227,11 +228,12 @@ const onLayout = ({ plate: p, record: r, whole }: Layout) => {
 addEventListener('pointermove', (e) => stage?.point(e.clientX, e.clientY), { passive: true });
 addEventListener('pointerdown', (e) => stage?.point(e.clientX, e.clientY), { passive: true });
 
-/** Without WebGL, or if the phone takes it away mid-session, a still of the gramophone stands in. */
+/** Without WebGL, or if the phone takes it away mid-session, the still picture stays and the record still plays. */
 function goFlat() {
   root.dataset.view = 'flat';
   for (const node of [plate, record]) node.removeAttribute('style');
-  root.style.removeProperty('--ledge');
+  root.dataset.room = 'day';
+  for (const name of ['--ledge', '--top', '--bottom']) root.style.removeProperty(name);
 }
 
 async function mount() {
@@ -243,12 +245,24 @@ async function mount() {
     next.onLayout = onLayout;
     next.onRoom = (night) => {
       root.dataset.room = night ? 'night' : 'day';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#1f2233' : '#ddd3c4');
     };
-    next.setDay(dayFor(player), true);
+    next.onEdges = (top, bottom) => {
+      root.style.setProperty('--top', top);
+      root.style.setProperty('--bottom', bottom);
+      themeColor?.setAttribute('content', top);
+    };
+    // The still shows full morning, so the room starts there and moves to wherever the record is.
+    next.setDay(1, true);
+    await next.prepare();
+    next.setDay(dayFor(player));
     stage = next;
     void player.loadLevels().then((levels) => levels && next.press(levels));
-    root.dataset.view = 'live';
+    next.onReady = () => {
+      root.dataset.view = 'live';
+      // Get the first minutes of sound ready while they settle, unless they are saving data.
+      const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+      if (!connection?.saveData) player.warm();
+    };
     next.start();
     canvas.addEventListener(
       'webglcontextlost',

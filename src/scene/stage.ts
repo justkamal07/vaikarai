@@ -1,5 +1,6 @@
 import {
   BackSide,
+  BasicShadowMap,
   BoxGeometry,
   Color,
   HemisphereLight,
@@ -26,7 +27,7 @@ import { Daylight, FIRST_LIGHT } from './daylight';
 import { FOOT, Gramophone, TURN } from './gramophone';
 import { Grove } from './grove';
 import { carvingRelief, loadFaces, petalRelief } from './print';
-import { installWindowShadows } from './shadows';
+import { comparesDepth, installWindowShadows } from './shadows';
 
 const WALL_Z = -13;
 const CAMERA_DISTANCE = 100;
@@ -36,6 +37,7 @@ const SUN_NEAR = 110;
 const SUN_FAR = 240;
 /** Half-width of the lit area at the gramophone, in centimetres. */
 const SUN_REACH = 47;
+const MIN_RATIO = 0.8;
 
 export interface Rect {
   x: number;
@@ -64,6 +66,10 @@ export class Stage {
   onLayout: (layout: Layout) => void = () => {};
   /** Called when the room crosses between dark and light, so text can follow. */
   onRoom: (night: boolean) => void = () => {};
+  /** Called once, when the first picture is on the canvas. */
+  onReady: (() => void) | null = () => {};
+  /** The picture's edge colours, for whatever the browser draws beyond them. */
+  onEdges: (top: string, bottom: string) => void = () => {};
 
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -95,7 +101,6 @@ export class Stage {
 
   private day = 0;
   private dayTarget = 1;
-  private opening = 0;
   private motor = 0;
   private plate = 0;
   private plateHeld = false;
@@ -107,11 +112,18 @@ export class Stage {
   private presence = 0.55;
   private wound = 0;
   private night: boolean | null = null;
+  private edges = '';
+  private edgesAt = 0;
   private raf = 0;
   private last = 0;
   private skip = false;
-  private slow = 0;
   private ratio = 1;
+  private density = 0;
+  /** Average milliseconds between frames, and how many frames since the resolution last changed. */
+  private pace = 16;
+  private paced = 0;
+  private slowest = 26;
+  private trial: { pace: number; ratio: number; drops: number } | null = null;
   private size = { w: 0, h: 0 };
   private restless = 0;
   private readonly watcher: ResizeObserver;
@@ -121,14 +133,15 @@ export class Stage {
     const small = Math.min(screen.width, screen.height) < 700;
     // How much shadow depth one centimetre is worth at the gramophone.
     const depthPerCm = (SUN_FAR * SUN_NEAR) / ((SUN_FAR - SUN_NEAR) * SUN_DISTANCE ** 2);
-    installWindowShadows(small ? 14 : 26, depthPerCm);
+    const compare = comparesDepth();
+    installWindowShadows(small ? 14 : 26, depthPerCm, compare);
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const r = this.renderer;
     r.toneMapping = NeutralToneMapping;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = PCFShadowMap;
+    r.shadowMap.type = compare ? PCFShadowMap : BasicShadowMap;
     r.shadowMap.autoUpdate = false;
-    r.setClearColor('#1a1c26');
+    r.setClearColor('#e9dac4');
 
     const [petal, front, side] = [petalRelief(), carvingRelief(true), carvingRelief(false)];
     const surfaces = bakeSurfaces(r, small ? 1024 : 2048, { petal: petal.texture, front: front.texture, side: side.texture });
@@ -164,6 +177,12 @@ export class Stage {
     const visible = () => (document.hidden ? this.stop() : this.start());
     document.addEventListener('visibilitychange', visible);
     this.cleanups.push(() => document.removeEventListener('visibilitychange', visible));
+  }
+
+  /** Builds the shaders off the main thread where the browser can, so the page stays responsive. */
+  async prepare() {
+    this.resize();
+    await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   start() {
@@ -218,7 +237,6 @@ export class Stage {
   /** For stills: jump every spring to rest. */
   settle() {
     this.day = this.dayTarget;
-    this.opening = 1;
   }
 
   private buildRoom(plaster: Surface) {
@@ -307,8 +325,11 @@ export class Stage {
     const h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.size = { w, h };
-    this.ratio = Math.min(devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(this.ratio);
+    if (this.density !== devicePixelRatio) {
+      this.density = devicePixelRatio;
+      this.ratio = Math.min(devicePixelRatio || 1, 2);
+      this.renderer.setPixelRatio(this.ratio);
+    }
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     // Fit the machine by whichever side is tighter, leaving the ledge free for words.
@@ -363,7 +384,7 @@ export class Stage {
     const pulse = this.pulse();
     // Full rate only while something is being touched or the light is changing; half rate otherwise.
     const active =
-      this.restless > 0.02 || now - this.pointerSeen < 1500 || Math.abs(this.dayTarget - this.day) > 0.004 || this.opening < 0.995;
+      this.restless > 0.02 || now - this.pointerSeen < 1500 || Math.abs(this.dayTarget - this.day) > 0.004;
     this.skip = !active && !this.skip;
     if (this.skip) return;
 
@@ -376,17 +397,37 @@ export class Stage {
     this.restless = ease(this.restless, 0, 0.5, dt);
     this.step(now / 1000, dt, now, pulse);
     this.renderer.render(this.scene, this.camera);
+    this.onReady?.();
+    this.onReady = null;
   };
 
-  /** Drop resolution, not frames, on hardware that struggles. */
+  /**
+   * Drops resolution, not frames, on hardware that struggles. Some slow frames are not ours to
+   * fix: phones in low power mode and browsers on a low battery hold everything to 30 a second.
+   * So a drop has to earn its keep. If two of them change nothing, the sharpness comes back.
+   */
   private watchSpeed(elapsed: number, active: boolean) {
     if (!active || elapsed > 200) return;
-    this.slow = this.slow * 0.95 + (elapsed > 26 ? 1 : 0) * 0.05;
-    if (this.slow > 0.6 && this.ratio > 0.8) {
-      this.ratio = Math.max(0.8, this.ratio * 0.78);
-      this.renderer.setPixelRatio(this.ratio);
-      this.slow = 0;
+    this.pace += (elapsed - this.pace) * 0.05;
+    if (++this.paced < 70) return;
+    const { trial } = this;
+    if (trial && this.pace < trial.pace * 0.85) this.trial = null;
+    if (this.pace < this.slowest) return;
+    if (this.trial && (this.trial.drops === 2 || this.ratio <= MIN_RATIO)) {
+      this.slowest = this.trial.pace * 1.3;
+      this.setRatio(this.trial.ratio);
+      this.trial = null;
+    } else if (this.ratio > MIN_RATIO) {
+      this.trial ??= { pace: this.pace, ratio: this.ratio, drops: 0 };
+      this.trial.drops++;
+      this.setRatio(Math.max(MIN_RATIO, this.ratio * 0.78));
     }
+  }
+
+  private setRatio(ratio: number) {
+    this.ratio = ratio;
+    this.renderer.setPixelRatio(ratio);
+    this.paced = 0;
   }
 
   private step(t: number, dt: number, now: number, pulse: Pulse) {
@@ -415,17 +456,15 @@ export class Stage {
     player.setPlate(this.plate);
 
     // Light
-    this.opening = ease(this.opening, 1, still ? 0.2 : 0.9, dt);
     const gapToTarget = Math.abs(this.dayTarget - this.day);
     this.day = gapToTarget < 0.0005 ? this.dayTarget : ease(this.day, this.dayTarget, 1.7, dt);
     const d = this.daylight.at(this.day);
-    const open = this.opening;
     this.sun.color.copy(d.sun);
-    this.sun.intensity = d.sunPower * open;
+    this.sun.intensity = d.sunPower;
     this.fill.color.copy(d.sky);
     this.fill.groundColor.copy(d.ground);
-    this.fill.intensity = d.fill * (0.35 + 0.65 * open);
-    this.scene.environmentIntensity = d.reflect * open;
+    this.fill.intensity = d.fill;
+    this.scene.environmentIntensity = d.reflect;
     this.sun.position.copy(this.sun.target.position).addScaledVector(d.from, SUN_DISTANCE);
     this.sun.updateMatrixWorld();
     this.sun.target.updateMatrixWorld();
@@ -435,6 +474,14 @@ export class Stage {
     if (isNight !== this.night) {
       this.night = isNight;
       this.onRoom(isNight);
+    }
+    if (now - this.edgesAt > 120) {
+      const edges = d.top + d.bottom;
+      if (edges !== this.edges) {
+        this.edges = edges;
+        this.edgesAt = now;
+        this.onEdges(d.top, d.bottom);
+      }
     }
 
     // The cursor is an oil lamp while it is dark and a breeze once it is light.
@@ -451,7 +498,7 @@ export class Stage {
     this.lamp.position.copy(this.lampAt);
     const flicker = still ? 1 : 0.93 + 0.05 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + 0.03 * Math.sin(t * 13.7);
     this.presence = ease(this.presence, idle ? 0.55 : 1, 0.6, dt);
-    this.lamp.intensity = 62 * dark * flicker * open * this.presence;
+    this.lamp.intensity = 62 * dark * flicker * this.presence;
 
     // The voice lights the horn from inside.
     const voice = this.motor * (0.3 + 1.1 * this.level);

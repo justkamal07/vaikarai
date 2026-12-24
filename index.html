@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-room="night">
+<html lang="en" data-room="day">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Vaikarai: a gratitude meditation in Tamil</title>
     <meta name="description" content="Press play and the sun comes up. A 27-minute guided gratitude meditation in Tamil, on a brass-horn gramophone." />
-    <meta name="theme-color" content="#ddd3c4" />
+    <meta name="theme-color" content="#e9dac4" />
     <link rel="canonical" href="https://vaikarai.vercel.app/" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
@@ -14,15 +14,20 @@
     <meta property="og:url" content="https://vaikarai.vercel.app/" />
     <meta property="og:title" content="Vaikarai: a gratitude meditation in Tamil" />
     <meta property="og:description" content="Press play and the sun comes up. 27 minutes, guided in Tamil." />
-    <meta property="og:image" content="https://vaikarai.vercel.app/og.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A brass-horn gramophone on a pale ledge in morning window light" />
+    <meta property="og:image" content="https://vaikarai.vercel.app/share-cover.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1800" />
+    <meta property="og:image:height" content="945" />
+    <meta property="og:image:alt" content="Guided Gratitude Meditation in Tamil, for success, peace and growth. Try for 48 days, 4:30 to 6:00 AM." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <main id="room">
       <h1 class="unseen"><span lang="ta">வைகறை</span> Vaikarai: guided gratitude meditation in Tamil</h1>
+      <picture id="poster">
+        <source media="(max-aspect-ratio: 1/1)" srcset="/src/poster/tall.webp" />
+        <img src="/src/poster/wide.webp" alt="" fetchpriority="high" draggable="false" />
+      </picture>
       <canvas id="stage" aria-hidden="true"></canvas>
 
       <div
