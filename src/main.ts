@@ -1,0 +1,279 @@
+import '@fontsource-variable/anek-latin/index.css';
+import '@fontsource-variable/anek-tamil/index.css';
+import '@fontsource-variable/bodoni-moda/wght-italic.css';
+import './style.css';
+import { Player, type Status } from './player';
+import { PRACTICE_DAYS, dayKey, heard, resumePosition, store, summarise } from './sessions';
+import { RECORD, angleDelta, secondsFromTurn } from './record';
+import { clunk } from './ui/clunk';
+import { renderLog } from './ui/log';
+import type { Layout, Rect, Stage } from './scene/stage';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const root = document.documentElement;
+const plate = $<HTMLButtonElement>('play');
+const record = $('record');
+const captionBox = $('caption');
+const line = $('line');
+const under = $('under');
+const openLog = $<HTMLButtonElement>('open-log');
+const dayCount = $('day-count');
+const logCard = $<HTMLDialogElement>('log');
+
+const player = new Player();
+let log = store.read();
+let stage: Stage | null = null;
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ── Where we left off ─────────────────────────────────────────────
+const resumeAt = resumePosition(log, player.duration, Date.now());
+if (resumeAt) player.seek(resumeAt);
+
+/** Shown as the record starts and whenever the pointer rests on the plate. */
+let hint = false;
+let hintTimer = 0;
+function showHint(ms: number) {
+  hint = true;
+  clearTimeout(hintTimer);
+  hintTimer = window.setTimeout(() => {
+    hint = false;
+    refresh();
+  }, ms);
+  refresh();
+}
+
+// ── Words on the ledge ────────────────────────────────────────────
+function caption(status: Status): [string, string] {
+  switch (status) {
+    case 'loading':
+      return ['Winding up', ''];
+    case 'playing': {
+      const left = Math.floor((player.duration - player.time) / 60);
+      return [left > 1 ? `${left} minutes left` : left ? '1 minute left' : 'Last minute', hint ? 'Press the plate again to pause.' : ''];
+    }
+    case 'paused':
+      return [`Paused at ${clock(player.time)}`, 'Press play to carry on.'];
+    case 'ended': {
+      // Someone who wound straight to the end has not had their day yet.
+      const { roundDays } = summarise(log);
+      const today = roundDays.at(-1)?.key === dayKey(Date.now());
+      return ['The sun is up.', today ? `That was day ${roundDays.length} of ${PRACTICE_DAYS}.` : ''];
+    }
+    case 'error':
+      return ['The record did not load.', 'Check your connection, then press play again.'];
+    default:
+      return player.time > 1
+        ? [`Paused at ${clock(player.time)}`, 'Press play to carry on.']
+        : ['27 minutes of gratitude, guided in Tamil.', 'Best before sunrise, 4:30 to 6:00, for 48 days.'];
+  }
+}
+
+const write = (node: HTMLElement, text: string) => {
+  if (node.textContent !== text) node.textContent = text;
+};
+
+function refresh() {
+  const [main, sub] = caption(player.status);
+  write(line, main);
+  write(under, sub);
+}
+
+let previous: Status | null = null;
+player.subscribe((p) => {
+  // A countdown read aloud every minute would talk over the meditation.
+  captionBox.setAttribute('aria-live', p.status === 'playing' ? 'off' : 'polite');
+  refresh();
+  root.dataset.record = p.status;
+  plate.setAttribute('aria-pressed', String(p.running));
+  plate.setAttribute('aria-label', p.running ? 'Pause' : p.time > 1 && p.status !== 'ended' ? 'Carry on' : 'Play now');
+  record.setAttribute('aria-valuemax', String(Math.round(p.duration)));
+  record.setAttribute('aria-valuenow', String(Math.round(p.time)));
+  record.setAttribute('aria-valuetext', `${clock(p.time)} of ${clock(p.duration)}`);
+  stage?.setDay(dayFor(p));
+  if (previous !== p.status) {
+    if (p.status === 'playing') showHint(7000);
+    if (previous === 'playing' || p.status === 'ended') save();
+    previous = p.status;
+  }
+});
+
+/** The room rests in morning light, drops to night when the record starts, and rises with it. */
+function dayFor(p: Player): number {
+  if (p.status === 'ended' || (p.status === 'idle' && p.time < 1) || (p.status === 'error' && p.time < 1)) return 1;
+  return p.progress;
+}
+
+// ── Practice log ──────────────────────────────────────────────────
+let unsaved = 0;
+player.onHeard = (seconds) => {
+  log = heard(log, seconds, player.duration, Date.now());
+  unsaved += seconds;
+  if (unsaved > 5) save();
+};
+
+function save() {
+  unsaved = 0;
+  log = { ...log, position: player.status === 'ended' ? 0 : player.time, positionAt: Date.now() };
+  store.write(log);
+  showCount();
+}
+
+function showCount() {
+  const { roundDays } = summarise(log);
+  const today = roundDays.at(-1)?.key === dayKey(Date.now());
+  write(dayCount, roundDays.length ? String(roundDays.length) : '');
+  openLog.classList.toggle('today', today);
+  openLog.setAttribute('aria-label', roundDays.length ? `Your sessions, day ${roundDays.length} of ${PRACTICE_DAYS}` : 'Your sessions');
+}
+showCount();
+store.watch(() => {
+  // Another tab moved the log on. Take its sessions unless this tab is the one listening.
+  if (!player.running) log = store.read();
+  showCount();
+});
+addEventListener('pagehide', () => player.time > 1 && previous !== 'idle' && save());
+document.addEventListener('visibilitychange', () => document.hidden && player.running && save());
+
+openLog.addEventListener('click', () => {
+  renderLog(logCard, summarise(log));
+  logCard.showModal();
+});
+logCard.addEventListener('click', (e) => e.target === logCard && logCard.close());
+
+// ── The plate ───────────────────────────────────────────────────────
+plate.addEventListener('pointerenter', () => player.warm(), { once: true });
+plate.addEventListener('pointerenter', () => player.status === 'playing' && showHint(4000));
+plate.addEventListener('focus', () => player.warm(), { once: true });
+plate.addEventListener('pointerdown', () => stage?.hold(true));
+for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+  plate.addEventListener(type, () => stage?.hold(false));
+}
+plate.addEventListener('click', () => {
+  clunk(!player.running);
+  player.toggle();
+});
+addEventListener('keydown', (e) => {
+  if (logCard.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const onButton = e.target instanceof HTMLButtonElement;
+  if (e.key === ' ' && !onButton && !e.repeat) {
+    e.preventDefault();
+    plate.click();
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    windBy(e.key === 'ArrowRight' ? 15 : -15);
+  } else if (e.target === record && (e.key === 'Home' || e.key === 'End')) {
+    e.preventDefault();
+    windBy(e.key === 'Home' ? -player.time : player.duration - player.time - 1);
+  }
+});
+
+function windBy(seconds: number) {
+  const from = player.time;
+  player.seek(from + seconds);
+  stage?.turn(((player.time - from) / RECORD.secondsPerTurn) * Math.PI * 2);
+  if (player.status === 'idle' || player.status === 'paused') save();
+}
+
+// ── Turning by hand ───────────────────────────────────────────────
+// The record is seen at an angle, so the drag is measured on the record, not on the glass.
+let grip: { angle: number; to: number } | null = null;
+const clockwise = (e: PointerEvent) => {
+  const box = record.getBoundingClientRect();
+  const x = (e.clientX - box.left) / box.width - 0.5;
+  const y = (e.clientY - box.top) / box.height - 0.5;
+  return Math.atan2(y, x);
+};
+record.addEventListener('pointerdown', (e) => {
+  grip = { angle: clockwise(e), to: player.time };
+  record.setPointerCapture(e.pointerId);
+  record.classList.add('held');
+});
+record.addEventListener('pointermove', (e) => {
+  if (!grip) return;
+  const angle = clockwise(e);
+  const turn = angleDelta(grip.angle, angle);
+  grip.angle = angle;
+  grip.to = Math.min(player.duration - 1, Math.max(0, grip.to + secondsFromTurn(turn)));
+  player.seek(grip.to);
+  stage?.turn(turn);
+});
+const release = () => {
+  if (!grip) return;
+  grip = null;
+  record.classList.remove('held');
+  save();
+};
+record.addEventListener('pointerup', release);
+record.addEventListener('pointercancel', release);
+
+// ── The room ──────────────────────────────────────────────────────
+const place = (node: HTMLElement, r: Rect) => {
+  node.style.left = `${r.x}px`;
+  node.style.top = `${r.y}px`;
+  node.style.width = `${r.w}px`;
+  node.style.height = `${r.h}px`;
+};
+const onLayout = ({ plate: p, record: r, whole }: Layout) => {
+  // The plate can be drawn small on a sideways phone; its touch area never is.
+  const padX = Math.max(0, (48 - p.w) / 2);
+  const padY = Math.max(0, (48 - p.h) / 2);
+  place(plate, { x: p.x - padX, y: p.y - padY, w: p.w + padX * 2, h: p.h + padY * 2 });
+  place(record, r);
+  root.style.setProperty('--ledge', `${whole.y + whole.h}px`);
+  root.style.setProperty('--left', `${whole.x}px`);
+};
+
+addEventListener('pointermove', (e) => stage?.point(e.clientX, e.clientY), { passive: true });
+addEventListener('pointerdown', (e) => stage?.point(e.clientX, e.clientY), { passive: true });
+
+/** Without WebGL, or if the phone takes it away mid-session, a still of the gramophone stands in. */
+function goFlat() {
+  root.dataset.view = 'flat';
+  for (const node of [plate, record]) node.removeAttribute('style');
+  root.style.removeProperty('--ledge');
+}
+
+async function mount() {
+  const canvas = $<HTMLCanvasElement>('stage');
+  try {
+    const { Stage } = await import('./scene/stage');
+    const next = new Stage(canvas);
+    next.pulse = () => ({ progress: player.progress, running: player.running, level: player.level() });
+    next.onLayout = onLayout;
+    next.onRoom = (night) => {
+      root.dataset.room = night ? 'night' : 'day';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#1f2233' : '#ddd3c4');
+    };
+    next.setDay(dayFor(player), true);
+    stage = next;
+    void player.loadLevels().then((levels) => levels && next.press(levels));
+    root.dataset.view = 'live';
+    next.start();
+    canvas.addEventListener(
+      'webglcontextlost',
+      (e) => {
+        e.preventDefault();
+        stage = null;
+        next.dispose();
+        goFlat();
+        const fresh = canvas.cloneNode() as HTMLCanvasElement;
+        canvas.replaceWith(fresh);
+        const retry = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', retry);
+          setTimeout(() => void mount(), 400);
+        };
+        document.addEventListener('visibilitychange', retry);
+        retry();
+      },
+      { once: true },
+    );
+  } catch (err) {
+    console.warn('Falling back to a still of the gramophone.', err);
+    goFlat();
+  }
+}
+void mount();
+
+if (import.meta.env.DEV) Object.assign(window, { player, stage: () => stage });

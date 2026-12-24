@@ -1,0 +1,497 @@
+:root {
+  --ink-day: #1d1a17;
+  --ink-night: #f1e7d3;
+  --paper: #f1e7d3;
+  --olive: #4d5a34;
+  --brass: #a87c3f;
+  --latin: 'Anek Latin Variable', 'Avenir Next', 'Segoe UI', sans-serif;
+  --tamil: 'Anek Tamil Variable', 'Tamil Sangam MN', 'Noto Sans Tamil', sans-serif;
+  --ink: var(--ink-day);
+  --halo: rgb(255 244 228 / 0.62);
+  --ledge: 78dvh;
+  --left: 32vw;
+  --edge: max(1.25rem, env(safe-area-inset-right));
+  font-family: var(--latin), var(--tamil);
+  font-size: clamp(1rem, 0.92rem + 0.3vw, 1.2rem);
+  line-height: 1.4;
+  color: var(--ink);
+  background: #1a1c26;
+  -webkit-text-size-adjust: 100%;
+}
+:root[data-room='night'] {
+  --ink: var(--ink-night);
+  --halo: rgb(14 14 34 / 0.62);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#room {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* Nothing pans, but people can still zoom in. */
+  touch-action: pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--paper) 70%, transparent);
+}
+:root[data-room='night'] #room :focus-visible {
+  box-shadow: 0 0 0 3px rgb(20 16 12 / 0.7);
+}
+
+/* Both sit exactly over their part of the rendered gramophone. */
+#play,
+#record {
+  position: absolute;
+}
+#play {
+  border-radius: 0.5rem;
+}
+#play span {
+  opacity: 0;
+}
+#record {
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+#record.held {
+  cursor: grabbing;
+}
+
+#caption {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--ledge) + (100dvh - var(--ledge) - env(safe-area-inset-bottom)) * 0.5);
+  transform: translate(-50%, -50%);
+  width: min(100% - 2.5rem, 34rem);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  font-weight: 560;
+  /* Keeps the words legible where leaf shadows cross them. */
+  text-shadow:
+    0 0 0.3em var(--halo),
+    0 0 0.7em var(--halo),
+    0 0 1.4em var(--halo);
+  transition: color 1.6s;
+}
+#caption span {
+  display: block;
+}
+#under {
+  font-weight: 420;
+}
+#caption span:empty {
+  display: none;
+}
+
+#open-log {
+  position: absolute;
+  top: max(0.9rem, env(safe-area-inset-top));
+  right: max(0.9rem, env(safe-area-inset-right));
+  min-width: 3.25rem;
+  height: 3.25rem;
+  padding: 0 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, var(--halo), transparent);
+  transition: color 1.6s;
+}
+#day-count {
+  font-weight: 600;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding-top: 0.15em;
+}
+#open-log svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: fill 0.25s;
+}
+#open-log.today svg path:not(.stem),
+#open-log:hover svg path:not(.stem) {
+  fill: currentColor;
+}
+
+/* Phones on their side: the words stand beside the gramophone, not under it. */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  #caption {
+    left: max(1.25rem, env(safe-area-inset-left));
+    top: auto;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    transform: none;
+    width: min(16rem, var(--left) - 2.5rem);
+    text-align: left;
+  }
+}
+
+/* ── The inlay card ─────────────────────────────────────────────── */
+#log {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100vw - 1.5rem, 60rem);
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-day);
+  overflow: visible;
+  perspective: 1400px;
+  --ink: var(--ink-day);
+}
+#log::backdrop {
+  background: rgb(24 20 16 / 0.5);
+}
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1.75fr) minmax(0, 1fr);
+  background: var(--paper);
+  border-radius: 3px;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 2px 3px rgb(20 12 4 / 0.3),
+    0 30px 60px -12px rgb(20 12 4 / 0.55);
+  overflow: hidden;
+}
+/* Creases where the card folds round the case */
+.front {
+  background: linear-gradient(90deg, rgb(90 60 20 / 0.17), rgb(255 255 255 / 0.35) 5px, transparent 30px);
+}
+.back {
+  background: linear-gradient(90deg, rgb(90 60 20 / 0.17), rgb(255 255 255 / 0.35) 5px, transparent 30px);
+}
+.spine {
+  writing-mode: vertical-rl;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.6rem 0;
+  font-weight: 650;
+  color: var(--paper);
+  background: var(--olive);
+}
+.spine [lang='ta'] {
+  font-family: var(--tamil);
+}
+.front {
+  padding: 1.6rem 1.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.front h2 {
+  font-size: clamp(2rem, 1.5rem + 1.8vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+.readout {
+  min-height: 1.4em;
+  margin-top: 0.15rem;
+}
+.branch {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  overflow: visible;
+}
+.branch.tall {
+  display: none;
+}
+.branch .stem {
+  fill: none;
+  stroke: #6d5a3c;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.leaf .blade {
+  fill: rgb(77 90 52 / 0.05);
+  stroke: rgb(77 90 52 / 0.62);
+  stroke-width: 1.1;
+}
+.leaf .vein {
+  fill: none;
+  stroke: none;
+}
+.leaf.whole .blade {
+  fill: var(--olive);
+  stroke: #3a4527;
+}
+.leaf.part .blade {
+  fill: #a9b086;
+  stroke: #5d6a40;
+}
+.leaf.whole .vein,
+.leaf.part .vein {
+  stroke: rgb(241 231 211 / 0.55);
+  stroke-width: 0.9;
+}
+.leaf.next .blade {
+  stroke: var(--brass);
+  stroke-width: 2.2;
+}
+.leaf.whole:hover .blade,
+.leaf.part:hover .blade {
+  fill: var(--brass);
+}
+.back {
+  padding: 1.6rem 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.back ol {
+  list-style: none;
+  padding: 2.4rem 0 0;
+}
+.back li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgb(77 60 30 / 0.22);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.back .date {
+  font-weight: 600;
+}
+.back .length {
+  text-align: right;
+}
+.back .time {
+  order: 3;
+}
+.back .empty {
+  padding-top: 2.6rem;
+}
+.note {
+  font-size: 0.875rem;
+}
+.close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.9rem;
+  height: 2.9rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.close path {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #log[open] .card {
+    animation: unfold 0.55s cubic-bezier(0.2, 0.8, 0.25, 1);
+    transform-origin: 50% 100%;
+  }
+  #log[open]::backdrop {
+    animation: dim 0.4s ease-out;
+  }
+  #log[open] .leaf.whole,
+  #log[open] .leaf.part {
+    animation: open-leaf 0.5s calc(0.2s + var(--i) * 0.018s) backwards;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: translateY(12vh) rotateX(38deg);
+    opacity: 0;
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes open-leaf {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Upright screens fold the card the other way: spine on top, list below. */
+@media (max-width: 47rem) and (min-aspect-ratio: 1/100) and (max-aspect-ratio: 1/1) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spine {
+    writing-mode: horizontal-tb;
+    padding: 0.7rem 3.4rem 0.6rem 1.25rem;
+    justify-content: flex-start;
+    gap: 0.6rem;
+  }
+  .front {
+    padding: 1.1rem 1.25rem 0.75rem;
+    background: linear-gradient(180deg, rgb(90 60 20 / 0.17), rgb(255 255 255 / 0.35) 5px, transparent 30px);
+  }
+  .back {
+    padding: 0.5rem 1.25rem 1rem;
+    gap: 0.6rem;
+    background: linear-gradient(180deg, rgb(90 60 20 / 0.17), rgb(255 255 255 / 0.35) 5px, transparent 30px);
+  }
+  .back ol,
+  .back .empty {
+    padding-top: 0.25rem;
+  }
+  .back li {
+    grid-template-columns: minmax(max-content, 1fr) auto auto;
+  }
+  .back .length {
+    min-width: 5.6rem;
+  }
+  .back .time {
+    order: 0;
+  }
+  .branch.wide {
+    display: none;
+  }
+  .branch.tall {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: 38dvh;
+    margin-inline: auto;
+  }
+  .close {
+    top: 0.05rem;
+    right: 0.25rem;
+    color: var(--paper);
+  }
+  .back li:nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (max-width: 22rem) {
+  .back li {
+    column-gap: 0.5rem;
+    font-size: 0.9375rem;
+  }
+}
+@media (max-width: 47rem) and (max-height: 40rem) {
+  .back li:nth-child(n + 3) {
+    display: none;
+  }
+  .branch.tall {
+    max-height: 32dvh;
+  }
+}
+/* Phones on their side */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  :root {
+    font-size: 0.9375rem;
+  }
+  .front {
+    padding: 0.9rem 1.2rem 0.75rem;
+  }
+  .front h2 {
+    font-size: 1.6rem;
+  }
+  .branch.wide {
+    max-height: calc(100dvh - 9rem);
+    margin-top: 0.25rem;
+  }
+  .back {
+    padding: 0.9rem 1.2rem 0.75rem;
+  }
+  .back li {
+    padding: 0.3rem 0;
+  }
+  .back li:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* ── A still of the gramophone, for browsers that cannot draw it ──────── */
+:root[data-view='flat'] #room {
+  background: #cdbfa9 url('/still-wide.jpg') center / cover;
+}
+@media (max-aspect-ratio: 1/1) {
+  :root[data-view='flat'] #room {
+    background-image: url('/still-tall.jpg');
+  }
+}
+:root[data-view='flat'] {
+  --ink: var(--ink-day);
+}
+:root[data-view='flat'] :is(#stage, #record) {
+  display: none;
+}
+:root[data-view='flat'] #play {
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 0.7rem 1.6rem;
+  color: var(--paper);
+  background: var(--olive);
+  font-weight: 600;
+}
+:root[data-view='flat'] #play span {
+  opacity: 1;
+}
+:root[data-view='flat'] #caption {
+  top: auto;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.6rem);
+  transform: translateX(-50%);
+}
+.plain {
+  position: absolute;
+  inset: auto 1.5rem 2rem;
+  text-align: center;
+  color: var(--paper);
+}

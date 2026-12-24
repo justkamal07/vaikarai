@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-room="night">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Vaikarai: a gratitude meditation in Tamil</title>
+    <meta name="description" content="Press play and the sun comes up. A 27-minute guided gratitude meditation in Tamil, on a brass-horn gramophone." />
+    <meta name="theme-color" content="#ddd3c4" />
+    <link rel="canonical" href="https://vaikarai.vercel.app/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vaikarai.vercel.app/" />
+    <meta property="og:title" content="Vaikarai: a gratitude meditation in Tamil" />
+    <meta property="og:description" content="Press play and the sun comes up. 27 minutes, guided in Tamil." />
+    <meta property="og:image" content="https://vaikarai.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A brass-horn gramophone on a pale ledge in morning window light" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <main id="room">
+      <h1 class="unseen"><span lang="ta">வைகறை</span> Vaikarai: guided gratitude meditation in Tamil</h1>
+      <canvas id="stage" aria-hidden="true"></canvas>
+
+      <div
+        id="record"
+        role="slider"
+        tabindex="0"
+        aria-label="Needle position"
+        aria-valuemin="0"
+        aria-valuemax="1656"
+        aria-valuenow="0"
+      ></div>
+
+      <button id="play" type="button" aria-pressed="false" aria-label="Play now" aria-describedby="caption">
+        <span aria-hidden="true">Play now</span>
+      </button>
+
+      <p id="caption" role="status"><span id="line"></span><span id="under"></span></p>
+
+      <button id="open-log" type="button" aria-haspopup="dialog" aria-label="Your sessions">
+        <span id="day-count" aria-hidden="true"></span>
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path class="stem" d="M7 27C11 20 16 13 25 5" />
+          <path d="M10.6 21.4C6.6 21 4.4 18.300 4 14.300c4 .5 6.700 3 6.600 7.100Z" />
+          <path d="M12.100 19.200c1.200 3.700 4.300 5.300 8.400 4.500-1.100-3.900-4.300-5.600-8.400-4.500Z" />
+          <path d="M15.300 14.700c-3.400-1.400-4.900-4.300-4.300-8.200 3.700 1.600 5.200 4.500 4.300 8.200Z" />
+          <path d="M17.200 12.500c1.900 3 5 3.800 8.600 2-1.900-3.200-5-4.100-8.600-2Z" />
+        </svg>
+      </button>
+
+      <noscript>
+        <p class="plain">The gramophone needs JavaScript to run. Turn it on and reload to play the record.</p>
+      </noscript>
+    </main>
+
+    <dialog id="log" aria-labelledby="log-title"></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
