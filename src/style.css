@@ -169,6 +169,8 @@ button {
   gap: 0.15rem;
 }
 #caption {
+  /* Held open while blank, so the controls stay put when play is pressed. */
+  min-height: 2lh;
   text-align: center;
   text-wrap: balance;
   pointer-events: none;
@@ -193,6 +195,9 @@ button {
   margin: 0.4rem 0 0.1rem;
 }
 /* The end has a button to fit, so its two lines run together. */
+:root[data-record='ended'] #caption {
+  min-height: 0;
+}
 :root[data-record='ended'] #caption span:not(:empty) {
   display: inline;
 }
@@ -411,6 +416,9 @@ button {
 @media (max-height: 36rem) and (max-aspect-ratio: 1/1) {
   :root:not([data-record='error']) #under {
     display: none;
+  }
+  #caption {
+    min-height: 1lh;
   }
   :root[data-record='ended'] #words {
     grid-template-columns: auto auto;
