@@ -108,6 +108,12 @@ export class Player {
     else void this.play();
   }
 
+  /** From the first groove, already turning. */
+  replay() {
+    this.seek(0);
+    if (!this.running) void this.play();
+  }
+
   seek(seconds: number) {
     const to = Math.min(this.duration - 0.5, Math.max(0, seconds));
     if (this.audio.readyState >= 1) {
@@ -182,6 +188,7 @@ export class Player {
     ms.setActionHandler('pause', () => this.pause());
     ms.setActionHandler('seekbackward', (d) => this.seek(this.time - (d.seekOffset ?? 15)));
     ms.setActionHandler('seekforward', (d) => this.seek(this.time + (d.seekOffset ?? 15)));
+    ms.setActionHandler('previoustrack', () => this.replay());
     ms.setActionHandler('seekto', (d) => d.seekTime != null && this.seek(d.seekTime));
   }
 }

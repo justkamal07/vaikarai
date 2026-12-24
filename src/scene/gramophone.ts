@@ -227,6 +227,8 @@ export class Gramophone {
   private readonly plate = new Group();
   private readonly glow: MeshBasicMaterial;
   private readonly plateBrass: MeshPhysicalMaterial;
+  /** Which words the plate carries: play, or pause while the record turns. */
+  readonly setLegend: (playing: boolean) => void;
   private readonly cut: (levels: Uint8Array | null) => void;
   private readonly reprint: (() => void)[] = [];
 
@@ -308,10 +310,11 @@ export class Gramophone {
     this.plateBrass.emissive.set('#c07a2c');
     this.plateBrass.emissiveIntensity = 0;
     add(slab, this.plateBrass, this.plate);
-    const legend = plateFace(PLATE.w - 0.1, PLATE.h - 0.1);
-    this.reprint.push(legend.redraw);
-    const etched = new MeshStandardMaterial({ map: legend.texture, transparent: true, roughness: 0.8, dithering });
+    const legends = [false, true].map((playing) => plateFace(PLATE.w - 0.1, PLATE.h - 0.1, playing));
+    this.reprint.push(...legends.map((l) => l.redraw));
+    const etched = new MeshStandardMaterial({ map: legends[0]!.texture, transparent: true, roughness: 0.8, dithering });
     add(new PlaneGeometry(PLATE.w - 0.1, PLATE.h - 0.1), etched, this.plate, false).position.z = 0.254;
+    this.setLegend = (playing) => (etched.map = legends[Number(playing)]!.texture);
 
     // Turntable
     this.turntable.position.set(ARM.spindle.x, 0, ARM.spindle.z);

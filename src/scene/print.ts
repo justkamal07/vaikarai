@@ -89,7 +89,8 @@ export const nameLeaf = (w: number, h: number) =>
     false,
   );
 
-export const plateFace = (w: number, h: number) =>
+/** The plate says what pressing it will do. */
+export const plateFace = (w: number, h: number, playing: boolean) =>
   print(w, h, 200, (c) => {
     const dark = 'rgba(40,22,6,.93)';
     c.strokeStyle = 'rgba(40,22,6,.6)';
@@ -103,19 +104,24 @@ export const plateFace = (w: number, h: number) =>
     const size = h * 0.52;
     c.font = `640 ${size}px ${LATIN}`;
     c.textBaseline = 'alphabetic';
-    const text = c.measureText('Play now').width;
+    const words = playing ? 'Pause' : 'Play now';
+    const text = c.measureText(words).width;
     const mark = size * 0.62;
     const gap = size * 0.34;
     const x = (w - mark - gap - text) / 2;
     const mid = h / 2;
     c.beginPath();
-    c.moveTo(x, mid - mark * 0.58);
-    c.lineTo(x + mark, mid);
-    c.lineTo(x, mid + mark * 0.58);
-    c.closePath();
+    if (playing) {
+      for (const at of [0.06, 0.6]) c.rect(x + mark * at, mid - mark * 0.52, mark * 0.24, mark * 1.04);
+    } else {
+      c.moveTo(x, mid - mark * 0.58);
+      c.lineTo(x + mark, mid);
+      c.lineTo(x, mid + mark * 0.58);
+      c.closePath();
+    }
     c.fill();
     c.stroke();
-    c.fillText('Play now', x + mark + gap, mid + size * 0.31);
+    c.fillText(words, x + mark + gap, mid + size * 0.31);
   });
 
 /* ── Reliefs ──────────────────────────────────────────────────────

@@ -1,6 +1,8 @@
 /** The practice log. It lives in this browser's localStorage and goes nowhere else. */
 
 export const PRACTICE_DAYS = 48;
+/** What fits on a card at a size people can read. */
+export const NOTE_LENGTH = 140;
 const KEY = 'vaikarai.v1';
 
 /** Shorter than this is a stray press, not a sitting. */
@@ -23,6 +25,8 @@ export interface Log {
   /** Where the needle was left, and when. */
   position: number;
   positionAt: number;
+  /** What someone was thankful for, by day. */
+  notes: Record<string, string>;
 }
 
 export interface PracticeDay {
@@ -41,7 +45,7 @@ export interface Summary {
   recent: Session[];
 }
 
-export const emptyLog = (): Log => ({ sessions: [], position: 0, positionAt: 0 });
+export const emptyLog = (): Log => ({ sessions: [], position: 0, positionAt: 0, notes: {} });
 
 export function dayKey(ms: number): string {
   const d = new Date(ms);
@@ -90,6 +94,28 @@ export function summarise(log: Log): Summary {
   };
 }
 
+/** One note a day, on that day's card. Clearing it takes it off again. */
+export function withNote(log: Log, key: string, text: string): Log {
+  const { [key]: _, ...notes } = log.notes;
+  const note = text.trim().slice(0, NOTE_LENGTH);
+  return { ...log, notes: note ? { ...notes, [key]: note } : notes };
+}
+
+export interface CardDay {
+  day: PracticeDay;
+  /** Its place in the round of 48. */
+  n: number;
+  /** The branch as it stood that day. */
+  grown: PracticeDay[];
+}
+
+export function cardFor(days: PracticeDay[], key: string): CardDay | null {
+  const at = days.findIndex((d) => d.key === key);
+  if (at < 0) return null;
+  const n = (at % PRACTICE_DAYS) + 1;
+  return { day: days[at]!, n, grown: days.slice(at + 1 - n, at + 1) };
+}
+
 /** Pick up where the needle stopped, but only the same day. A new morning starts at the beginning. */
 export function resumePosition(log: Log, duration: number, now: number): number {
   if (!log.position || dayKey(log.positionAt) !== dayKey(now)) return 0;
@@ -105,6 +131,13 @@ const isSession = (s: unknown): s is Session => {
   );
 };
 
+function parseNotes(data: unknown): Record<string, string> {
+  if (!data || typeof data !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(data).filter(([key, note]) => /^\d{4}-\d\d-\d\d$/.test(key) && typeof note === 'string' && note),
+  );
+}
+
 export function parseLog(raw: string | null): Log {
   if (!raw) return emptyLog();
   try {
@@ -113,6 +146,7 @@ export function parseLog(raw: string | null): Log {
       sessions: Array.isArray(data?.sessions) ? data.sessions.filter(isSession) : [],
       position: Number(data?.position) || 0,
       positionAt: Number(data?.positionAt) || 0,
+      notes: parseNotes(data?.notes),
     };
   } catch {
     return emptyLog();

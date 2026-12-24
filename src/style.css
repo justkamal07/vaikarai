@@ -156,13 +156,19 @@ button {
   cursor: grabbing;
 }
 
-#caption {
+/* Words and controls share the ledge in front of the gramophone. */
+#words {
   position: absolute;
   left: 50%;
   --foot: var(--ledge, calc(50cqh - var(--rise) + 14.48 * var(--cm)));
   top: calc(var(--foot) + (100cqh - var(--foot) - env(safe-area-inset-bottom)) * 0.5);
   transform: translate(-50%, -50%);
-  width: min(100% - 2.5rem, 34rem);
+  width: min(100% - 2.5rem, 27rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+}
+#caption {
   text-align: center;
   text-wrap: balance;
   pointer-events: none;
@@ -182,6 +188,152 @@ button {
 }
 #caption span:empty {
   display: none;
+}
+#thank {
+  margin: 0.4rem 0 0.1rem;
+}
+/* The end has a button to fit, so its two lines run together. */
+:root[data-record='ended'] #caption span:not(:empty) {
+  display: inline;
+}
+
+@media (min-width: 40rem) and (min-height: 30.01rem) {
+  :root[data-record='ended'] #words {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 1rem;
+    width: min(100% - 2.5rem, 30rem);
+  }
+  :root[data-record='ended'] #deck {
+    grid-column: 1 / -1;
+  }
+  #thank {
+    margin: 0 0 0.3rem;
+  }
+}
+
+/* A groove cut in the ledge, with brass running along it as the record plays. */
+#deck {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.75rem auto minmax(0, 1fr) auto 2.75rem;
+  align-items: center;
+  column-gap: 0.35rem;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 0.4em var(--halo),
+    0 0 0.8em var(--halo);
+  transition: color 1.6s;
+}
+#deck button {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  filter: drop-shadow(0 0 0.3rem var(--halo));
+}
+#deck button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#deck path {
+  fill: currentColor;
+}
+#deck .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#deck .stop,
+:root:is([data-record='playing'], [data-record='loading']) #deck .go {
+  display: none;
+}
+:root:is([data-record='playing'], [data-record='loading']) #deck .stop {
+  display: block;
+}
+#seek {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  touch-action: none;
+  --cut: rgb(40 28 14 / 0.3);
+  --lip: rgb(255 255 255 / 0.5);
+  --brass-run: linear-gradient(180deg, #7a4f1c, #a87434 45%, #8a5c24);
+}
+:root[data-room='night'] #seek {
+  --cut: rgb(236 222 196 / 0.24);
+  --lip: rgb(255 240 214 / 0.12);
+  --brass-run: linear-gradient(180deg, #f3cd85, #d79f4c 45%, #b98236);
+}
+#seek::-webkit-slider-runnable-track {
+  height: 0.45rem;
+  border-radius: 1rem;
+  background:
+    var(--brass-run) 0 0 / var(--played, 0%) 100% no-repeat,
+    var(--cut);
+  box-shadow:
+    inset 0 1px 2px rgb(20 12 4 / 0.45),
+    0 1px 0 var(--lip);
+}
+#seek::-moz-range-track {
+  height: 0.45rem;
+  border-radius: 1rem;
+  background: var(--cut);
+  box-shadow:
+    inset 0 1px 2px rgb(20 12 4 / 0.45),
+    0 1px 0 var(--lip);
+}
+#seek::-moz-range-progress {
+  height: 0.45rem;
+  border-radius: 1rem;
+  background: var(--brass-run);
+}
+#seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: -0.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff1c9, #e2b365 32%, #a06c28 72%, #7a4e18);
+  box-shadow: 0 1px 3px rgb(20 12 4 / 0.55);
+}
+#seek::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff1c9, #e2b365 32%, #a06c28 72%, #7a4e18);
+  box-shadow: 0 1px 3px rgb(20 12 4 / 0.55);
+}
+
+.press {
+  min-height: 2.75rem;
+  padding: 0.35rem 1.25rem 0.25rem;
+  border-radius: 0.4rem;
+  font-weight: 620;
+  white-space: nowrap;
+  color: var(--paper);
+  background: linear-gradient(180deg, #5c6a40, #46532e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 1px 2px rgb(20 12 4 / 0.4),
+    0 4px 10px -3px rgb(20 12 4 / 0.45);
+}
+.press:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 3px rgb(10 14 4 / 0.5),
+    0 1px 0 rgb(255 255 255 / 0.3);
 }
 
 #open-log {
@@ -221,13 +373,58 @@ button {
 
 /* Phones on their side: the words stand beside the gramophone, not under it. */
 @media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
-  #caption {
+  #words {
     left: max(1.25rem, env(safe-area-inset-left));
     top: auto;
-    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
     transform: none;
-    width: min(16rem, var(--left) - 2.5rem);
+    width: min(16rem, var(--left) - 2rem);
+    justify-items: start;
+  }
+  #caption {
     text-align: left;
+  }
+  #deck {
+    grid-template-columns: auto 2.75rem 1fr 2.75rem auto;
+    grid-template-areas: 'bar bar bar bar bar' 'now play . again length';
+    row-gap: 0;
+  }
+  #seek {
+    grid-area: bar;
+    height: 2rem;
+  }
+  #now {
+    grid-area: now;
+  }
+  #length {
+    grid-area: length;
+  }
+  #toggle {
+    grid-area: play;
+  }
+  #replay {
+    grid-area: again;
+  }
+}
+
+/* Little room under the gramophone: keep the controls and the first line. */
+@media (max-height: 36rem) and (max-aspect-ratio: 1/1) {
+  :root:not([data-record='error']) #under {
+    display: none;
+  }
+  :root[data-record='ended'] #words {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0;
+  }
+  :root[data-record='ended'] #deck {
+    grid-column: 1 / -1;
+  }
+  #thank {
+    margin: 0;
+    min-height: 2.5rem;
   }
 }
 
@@ -247,6 +444,10 @@ button {
   overflow: visible;
   perspective: 1400px;
   --ink: var(--ink-day);
+}
+#log h2:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 #log::backdrop {
   background: rgb(24 20 16 / 0.5);
@@ -336,6 +537,15 @@ button {
   stroke: rgb(241 231 211 / 0.55);
   stroke-width: 0.9;
 }
+.leaf .olive {
+  fill: #6b3a52;
+  stroke: #47233a;
+  stroke-width: 0.9;
+}
+.leaf.whole,
+.leaf.part {
+  cursor: pointer;
+}
 .leaf.next .blade {
   stroke: var(--brass);
   stroke-width: 2.2;
@@ -356,13 +566,36 @@ button {
   padding: 2.4rem 0 0;
 }
 .back li {
+  border-bottom: 1px solid rgb(77 60 30 / 0.22);
+}
+.entry {
+  width: 100%;
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: 0.75rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid rgb(77 60 30 / 0.22);
+  text-align: left;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+}
+.entry:hover .date {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.entry .thanks {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--olive);
+  font-weight: 560;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 .back .date {
   font-weight: 600;
@@ -393,6 +626,107 @@ button {
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
+}
+
+/* ── One day's card ─────────────────────────────────────────────── */
+#log:has(.compose) {
+  width: fit-content;
+}
+.compose {
+  --tall: min(100dvh - 1.5rem, 41rem);
+  grid-template-columns: calc(var(--tall) * 0.8) minmax(0, 17rem);
+}
+.picture {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  container-type: inline-size;
+}
+.picture canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.picture textarea {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  resize: none;
+  overflow: hidden;
+  color: var(--ink-day);
+  caret-color: var(--brass);
+  background: none;
+}
+.picture textarea::placeholder {
+  color: #6a5c47;
+  opacity: 1;
+}
+.picture textarea:focus-visible {
+  outline: 2px solid rgb(168 124 63 / 0.75);
+  outline-offset: 0.6rem;
+  box-shadow: none;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  padding: 0.6rem 0.75rem 1.5rem 1.5rem;
+}
+.side :is(.note, .actions) {
+  margin-right: 0.75rem;
+}
+.side header {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0 0 auto -0.75rem;
+}
+.side .close {
+  position: static;
+  margin-left: auto;
+}
+.side h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.step {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.step[hidden] {
+  display: none;
+}
+.step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.step path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.actions .press {
+  font-size: 1.1rem;
+  min-height: 3.1rem;
+}
+.quiet {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-color: rgb(77 60 30 / 0.4);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -449,8 +783,15 @@ button {
   .back .empty {
     padding-top: 0.25rem;
   }
-  .back li {
-    grid-template-columns: minmax(max-content, 1fr) auto auto;
+  .entry {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+  }
+  .entry .time {
+    text-align: right;
+  }
+  .entry .thanks {
+    grid-column: auto;
+    text-align: left;
   }
   .back .length {
     min-width: 5.6rem;
@@ -477,8 +818,48 @@ button {
     display: none;
   }
 }
+@media (max-aspect-ratio: 1/1) {
+  /* The card on top, as large as the screen allows once the controls have their room. */
+  .compose {
+    --wide: min(100vw - 1.5rem, 30rem, (100dvh - 1.5rem - 11.6rem) * 0.8);
+    width: min(100vw - 1.5rem, 30rem);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .compose .picture {
+    width: var(--wide);
+  }
+  .compose .side {
+    width: 100%;
+    gap: 0.5rem;
+    padding: 0.2rem 0.4rem 0.75rem 1rem;
+  }
+  .compose .side header {
+    margin: 0 0 0 -0.75rem;
+  }
+  .compose .side :is(.note, .actions) {
+    margin-right: 0.6rem;
+  }
+  .compose .side h2 {
+    font-size: 1.25rem;
+  }
+  .compose .actions {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .compose .actions .press {
+    flex: 1;
+    max-width: 14rem;
+    min-height: 2.9rem;
+  }
+  .compose .close {
+    color: var(--ink-day);
+  }
+}
 @media (max-width: 22rem) {
-  .back li {
+  .entry {
     column-gap: 0.5rem;
     font-size: 0.9375rem;
   }
@@ -493,6 +874,16 @@ button {
 }
 /* Phones on their side */
 @media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .compose {
+    grid-template-columns: calc(var(--tall) * 0.8) minmax(0, 17rem);
+  }
+  .side {
+    gap: 0.5rem;
+    padding: 0.4rem 0.4rem 0.8rem 1.1rem;
+  }
+  .side h2 {
+    font-size: 1.25rem;
+  }
   :root {
     font-size: 0.9375rem;
   }

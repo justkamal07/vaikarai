@@ -454,6 +454,7 @@ export class Stage {
     player.setProgress(pulse.progress);
     this.plate = ease(this.plate, this.plateHeld ? 1 : pulse.running ? 0.7 : 0, 0.05, dt);
     player.setPlate(this.plate);
+    player.setLegend(pulse.running);
 
     // Light
     const gapToTarget = Math.abs(this.dayTarget - this.day);

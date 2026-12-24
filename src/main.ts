@@ -3,9 +3,10 @@ import '@fontsource-variable/anek-tamil/index.css';
 import '@fontsource-variable/bodoni-moda/wght-italic.css';
 import './style.css';
 import { Player, type Status } from './player';
-import { PRACTICE_DAYS, dayKey, heard, resumePosition, store, summarise } from './sessions';
+import { PRACTICE_DAYS, dayKey, heard, resumePosition, store, summarise, withNote } from './sessions';
 import { RECORD, angleDelta, secondsFromTurn } from './record';
 import { clunk } from './ui/clunk';
+import { renderCard } from './ui/card';
 import { renderLog } from './ui/log';
 import type { Layout, Rect, Stage } from './scene/stage';
 
@@ -13,9 +14,12 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const root = document.documentElement;
 const plate = $<HTMLButtonElement>('play');
 const record = $('record');
-const captionBox = $('caption');
 const line = $('line');
 const under = $('under');
+const thank = $<HTMLButtonElement>('thank');
+const toggle = $<HTMLButtonElement>('toggle');
+const seek = $<HTMLInputElement>('seek');
+const replay = $<HTMLButtonElement>('replay');
 const openLog = $<HTMLButtonElement>('open-log');
 const dayCount = $('day-count');
 const logCard = $<HTMLDialogElement>('log');
@@ -31,41 +35,25 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 const resumeAt = resumePosition(log, player.duration, Date.now());
 if (resumeAt) player.seek(resumeAt);
 
-/** Shown as the record starts and whenever the pointer rests on the plate. */
-let hint = false;
-let hintTimer = 0;
-function showHint(ms: number) {
-  hint = true;
-  clearTimeout(hintTimer);
-  hintTimer = window.setTimeout(() => {
-    hint = false;
-    refresh();
-  }, ms);
-  refresh();
-}
-
 // ── Words on the ledge ────────────────────────────────────────────
+const countedToday = () => summarise(log).roundDays.at(-1)?.key === dayKey(Date.now());
+
+/** The bar already says where the record is, so words only appear when they add something. */
 function caption(status: Status): [string, string] {
   switch (status) {
     case 'loading':
       return ['Winding up', ''];
-    case 'playing': {
-      const left = Math.floor((player.duration - player.time) / 60);
-      return [left > 1 ? `${left} minutes left` : left ? '1 minute left' : 'Last minute', hint ? 'Press the plate again to pause.' : ''];
-    }
+    case 'playing':
     case 'paused':
-      return [`Paused at ${clock(player.time)}`, 'Press play to carry on.'];
-    case 'ended': {
+      return ['', ''];
+    case 'ended':
       // Someone who wound straight to the end has not had their day yet.
-      const { roundDays } = summarise(log);
-      const today = roundDays.at(-1)?.key === dayKey(Date.now());
-      return ['The sun is up.', today ? `That was day ${roundDays.length} of ${PRACTICE_DAYS}.` : ''];
-    }
+      return ['The sun is up.', countedToday() ? `That was day ${summarise(log).roundDays.length} of ${PRACTICE_DAYS}.` : ''];
     case 'error':
       return ['The record did not load.', 'Check your connection, then press play again.'];
     default:
       return player.time > 1
-        ? [`Paused at ${clock(player.time)}`, 'Press play to carry on.']
+        ? [`You stopped at ${clock(player.time)} today.`, 'Press play to carry on.']
         : ['27 minutes of gratitude, guided in Tamil.', 'Best before sunrise, 4:30 to 6:00, for 48 days.'];
   }
 }
@@ -74,26 +62,28 @@ const write = (node: HTMLElement, text: string) => {
   if (node.textContent !== text) node.textContent = text;
 };
 
-function refresh() {
-  const [main, sub] = caption(player.status);
-  write(line, main);
-  write(under, sub);
-}
-
 let previous: Status | null = null;
 player.subscribe((p) => {
-  // A countdown read aloud every minute would talk over the meditation.
-  captionBox.setAttribute('aria-live', p.status === 'playing' ? 'off' : 'polite');
-  refresh();
+  const [main, sub] = caption(p.status);
+  write(line, main);
+  write(under, sub);
+  thank.hidden = p.status !== 'ended' || !countedToday();
+
+  const fresh = p.time < 1 && !p.running;
+  const goOn = p.time > 1 && p.status !== 'ended';
   root.dataset.record = p.status;
   plate.setAttribute('aria-pressed', String(p.running));
-  plate.setAttribute('aria-label', p.running ? 'Pause' : p.time > 1 && p.status !== 'ended' ? 'Carry on' : 'Play now');
-  record.setAttribute('aria-valuemax', String(Math.round(p.duration)));
-  record.setAttribute('aria-valuenow', String(Math.round(p.time)));
-  record.setAttribute('aria-valuetext', `${clock(p.time)} of ${clock(p.duration)}`);
+  plate.setAttribute('aria-label', p.running ? 'Pause' : goOn ? 'Carry on' : 'Play now');
+  toggle.setAttribute('aria-label', p.running ? 'Pause' : 'Play');
+  replay.disabled = fresh;
+  write($('now'), clock(p.time));
+  write($('length'), clock(p.duration));
+  seek.max = String(Math.round(p.duration));
+  seek.value = String(Math.round(p.time));
+  seek.style.setProperty('--played', `${p.progress * 100}%`);
+  seek.setAttribute('aria-valuetext', `${clock(p.time)} of ${clock(p.duration)}`);
   stage?.setDay(dayFor(p));
   if (previous !== p.status) {
-    if (p.status === 'playing') showHint(7000);
     if (previous === 'playing' || p.status === 'ended') save();
     previous = p.status;
   }
@@ -136,15 +126,31 @@ store.watch(() => {
 addEventListener('pagehide', () => player.time > 1 && previous !== 'idle' && save());
 document.addEventListener('visibilitychange', () => document.hidden && player.running && save());
 
-openLog.addEventListener('click', () => {
-  renderLog(logCard, summarise(log));
-  logCard.showModal();
-});
+// ── Sessions, and the card for each day ───────────────────────────
+const noteFor = (key: string) => log.notes[key] ?? '';
+function openSessions() {
+  renderLog(logCard, { summary: summarise(log), noteFor, onOpen: openCard });
+  if (!logCard.open) logCard.showModal();
+}
+function openCard(key: string) {
+  if (!logCard.open) logCard.showModal();
+  renderCard(logCard, {
+    days: summarise(log).days,
+    key,
+    noteFor,
+    keepNote: (day, note) => {
+      log = withNote(log, day, note);
+      return store.write(log);
+    },
+    onBack: openSessions,
+  });
+}
+openLog.addEventListener('click', openSessions);
+thank.addEventListener('click', () => openCard(dayKey(Date.now())));
 logCard.addEventListener('click', (e) => e.target === logCard && logCard.close());
 
 // ── The plate ───────────────────────────────────────────────────────
 plate.addEventListener('pointerenter', () => player.warm(), { once: true });
-plate.addEventListener('pointerenter', () => player.status === 'playing' && showHint(4000));
 plate.addEventListener('focus', () => player.warm(), { once: true });
 plate.addEventListener('pointerdown', () => stage?.hold(true));
 for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
@@ -154,6 +160,12 @@ plate.addEventListener('click', () => {
   clunk(!player.running);
   player.toggle();
 });
+toggle.addEventListener('click', () => plate.click());
+replay.addEventListener('click', () => {
+  if (!player.running) clunk(true);
+  player.replay();
+});
+seek.addEventListener('input', () => windBy(Number(seek.value) - player.time));
 addEventListener('keydown', (e) => {
   if (logCard.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const onButton = e.target instanceof HTMLButtonElement;
@@ -163,7 +175,7 @@ addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     windBy(e.key === 'ArrowRight' ? 15 : -15);
-  } else if (e.target === record && (e.key === 'Home' || e.key === 'End')) {
+  } else if (e.target === seek && (e.key === 'Home' || e.key === 'End')) {
     e.preventDefault();
     windBy(e.key === 'Home' ? -player.time : player.duration - player.time - 1);
   }

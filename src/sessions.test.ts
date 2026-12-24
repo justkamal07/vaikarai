@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRACTICE_DAYS, dayKey, emptyLog, heard, parseLog, resumePosition, summarise, type Log } from './sessions';
+import { NOTE_LENGTH, PRACTICE_DAYS, cardFor, dayKey, emptyLog, heard, parseLog, resumePosition, summarise, withNote, type Log } from './sessions';
 
 const DURATION = 1656;
 const at = (day: number, h = 4, m = 40) => new Date(2026, 0, day, h, m).getTime();
@@ -58,6 +58,35 @@ describe('practice log', () => {
     expect(parseLog('{nope')).toEqual(emptyLog());
     expect(parseLog('null')).toEqual(emptyLog());
     expect(parseLog('{"sessions":[{"startedAt":"x"},null]}').sessions).toEqual([]);
+  });
+
+  it('keeps one note a day and forgets a cleared one', () => {
+    let log = withNote(emptyLog(), '2026-01-01', '  Amma, for the early coffee ');
+    log = withNote(log, '2026-01-02', 'அப்பாவுக்கு நன்றி');
+    expect(log.notes).toEqual({ '2026-01-01': 'Amma, for the early coffee', '2026-01-02': 'அப்பாவுக்கு நன்றி' });
+    expect(parseLog(JSON.stringify(log)).notes).toEqual(log.notes);
+    expect(withNote(log, '2026-01-01', '   ').notes).toEqual({ '2026-01-02': 'அப்பாவுக்கு நன்றி' });
+    expect(withNote(log, '2026-01-01', 'x'.repeat(500)).notes['2026-01-01']).toHaveLength(NOTE_LENGTH);
+  });
+
+  it('reads logs saved before notes existed, and drops damaged notes', () => {
+    expect(parseLog('{"sessions":[],"position":5,"positionAt":6}').notes).toEqual({});
+    expect(parseLog('{"notes":{"2026-01-01":7,"__proto__":"x","2026-01-02":"ok"}}').notes).toEqual({ '2026-01-02': 'ok' });
+  });
+
+  it('keeps notes when more is heard', () => {
+    const log = withNote(listen(emptyLog(), 1, 100), '2026-01-01', 'Rain');
+    expect(listen(log, 1, 100).notes).toEqual({ '2026-01-01': 'Rain' });
+  });
+
+  it('draws each card with the branch as it stood that day', () => {
+    let log = emptyLog();
+    for (let d = 1; d <= PRACTICE_DAYS + 3; d++) log = listen(log, d, 1500);
+    const { days } = summarise(log);
+    expect(cardFor(days, days[16]!.key)).toMatchObject({ n: 17, grown: { length: 17 } });
+    expect(cardFor(days, days[47]!.key)).toMatchObject({ n: 48, grown: { length: 48 } });
+    expect(cardFor(days, days[49]!.key)).toMatchObject({ n: 2, grown: [days[48], days[49]] });
+    expect(cardFor(days, '1999-01-01')).toBeNull();
   });
 
   it('keys days by local date', () => {
