@@ -8,7 +8,7 @@ A gramophone that plays one guided gratitude meditation in Tamil while the sun c
 
 *Vaikarai* is the old Tamil name for the last watch of the night, the hours just before sunrise. The meditation is meant for 4:30 to 6:00 in the morning, for 48 days, so the room keeps that time. Press play and it falls dark. Over the next 27 minutes the needle crosses the record and the light comes back.
 
-| First light, halfway through | Full morning, before you press play |
+| First light, halfway through | Morning, before you press play |
 | --- | --- |
 | ![Pink first light and olive shadows on the wall](docs/first-light.jpg) | ![The gramophone in full morning light](docs/morning.jpg) |
 
@@ -16,9 +16,11 @@ A gramophone that plays one guided gratitude meditation in Tamil while the sun c
 
 There is one screen, with no scrolling and no account.
 
-- **Play now** is the brass plate on the cabinet. Press it again to pause.
-- **The needle** shows how far along you are. Turn the record by hand to move it; one turn is 45 seconds.
+- **Play now** is the brass plate on the cabinet. It reads Pause while the record plays.
+- **The bar** below shows the time played and the full length. Drag the brass bead to move through the record. The arrow at the end plays it from the beginning.
+- **The record** turns by hand too; one turn is 45 seconds.
 - **The sprig**, top right, opens your sessions. Each day you listen for a minute or more, one of 48 leaves turns green. It turns dark green once you have heard most of the record.
+- **Share card** makes a card for the day. Thank someone, or a moment, in your own words.
 - **Your cursor** is an oil lamp while the room is dark, and a breeze through the olive branches once it is light.
 
 Come back the same day and the record resumes where you stopped. Come back the next day and it starts from the beginning.
@@ -27,21 +29,33 @@ Come back the same day and the record resumes where you stopped. Come back the n
 | --- | --- |
 | `Space` | Play or pause |
 | `←` `→` | Move 15 seconds |
-| `Esc` | Close your sessions |
-
-![The session card: an olive branch with 17 of 48 leaves grown, and a list of recent sessions](docs/sessions.jpg)
-
-*Shown with sample sessions.*
+| `Esc` | Close your sessions or the card |
 
 <p>
-  <img src="docs/phone-night.jpg" width="31%" alt="On a phone, before dawn" />
+  <img src="docs/phone-night.jpg" width="31%" alt="On a phone, before dawn, with the player bar below the gramophone" />
   <img src="docs/phone-dawn.jpg" width="31%" alt="On a phone, at first light" />
-  <img src="docs/phone-sessions.jpg" width="31%" alt="Sessions on a phone" />
+  <img src="docs/phone-card.jpg" width="31%" alt="Writing the day's card on a phone" />
 </p>
+
+## The gratitude card
+
+Every day you listen has one card. It carries your note and the 48-leaf branch as it had grown by that day.
+
+![Writing the card for day 17: a thank-you note above an olive branch with 17 grown leaves](docs/card.jpg)
+
+Write straight onto the card, in Tamil or English, up to 140 characters. **Share** opens your device's share sheet with the card as a picture. Browsers that cannot share pictures save it instead.
+
+The note stays with its day in your sessions, and an olive grows beside that day's leaf. Open any past day to read, change or share its card.
+
+![Your sessions: the branch with 17 of 48 leaves grown, and recent days with their notes](docs/sessions.jpg)
+
+<img src="docs/card-day-17.jpg" width="45%" alt="The picture that gets shared: Day 17 of 48, a note to Amma, and the olive branch" />
+
+*The days and notes here are samples. The last picture is the file that gets shared.*
 
 ## Privacy
 
-Sessions are saved in `localStorage` in your own browser. There is no server, no analytics and no cookies. Clearing your browser data clears your sessions.
+Your sessions and notes are saved in `localStorage` in your own browser. There is no server, no analytics and no cookies. A note leaves your device only when you share its card. Clearing your browser data clears both.
 
 ## How it works
 
@@ -49,10 +63,12 @@ It is a static site: TypeScript, [three.js](https://threejs.org) and [Vite](http
 
 - **The light is one number.** Playback position runs from 0 to 1 and [`daylight.ts`](src/scene/daylight.ts) turns it into sun colour, angle and strength. Text switches from pale to dark at first light, and the room passes quickly through the greys where neither reads well.
 - **The olive tree is never on screen.** [`grove.ts`](src/scene/grove.ts) draws it into the sunlight's own texture, so its shadows fall correctly on the wall, the ledge and the brass. Moving the cursor pushes the leaves nearest to it.
+- **The first thing you see is a still.** A 50 KB picture of the gramophone is up while three.js loads, with the play button and bar already working. [`style.css`](src/style.css) places it with the same measurements as the camera in [`stage.ts`](src/scene/stage.ts), so the live scene fades in exactly over it.
 - **Nothing on the gramophone is a downloaded model or image.** [`gramophone.ts`](src/scene/gramophone.ts) builds the shape, and [`bake.ts`](src/scene/bake.ts) paints the rosewood, plaster, carving and embossing on the GPU at load.
 - **The grooves are this recording.** Louder passages are cut wider. The same measured loudness, 16 KB of it, drives the glow in the horn.
+- **The card on screen is the picture that is sent.** [`picture.ts`](src/ui/picture.ts) draws it at 1080 × 1350, and the text box sits over the same spot with the same line breaks. [`branch.ts`](src/ui/branch.ts) is the one branch used by both the card and the sessions list.
 - **Sound is a plain `<audio>` element**, not Web Audio, so that playback can carry on when a phone locks.
-- **It degrades politely.** Resolution drops before frame rate on slow devices, motion settles under `prefers-reduced-motion`, and a still picture with a working play button stands in where WebGL is missing or taken away.
+- **It degrades politely.** Resolution drops before frame rate on slow devices, motion settles under `prefers-reduced-motion`, and the still picture stays, with every control working, where WebGL is missing or taken away.
 
 ## Running it
 
