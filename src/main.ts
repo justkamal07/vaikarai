@@ -3,7 +3,7 @@ import '@fontsource-variable/anek-tamil/index.css';
 import '@fontsource-variable/bodoni-moda/wght-italic.css';
 import './style.css';
 import { Player, type Status } from './player';
-import { PRACTICE_DAYS, dayKey, heard, resumePosition, store, summarise, withNote } from './sessions';
+import { PRACTICE_DAYS, dayKey, heard, offerFor, resumePosition, store, summarise, withNote } from './sessions';
 import { RECORD, angleDelta, secondsFromTurn } from './record';
 import { clunk } from './ui/clunk';
 import { renderCard } from './ui/card';
@@ -16,7 +16,7 @@ const plate = $<HTMLButtonElement>('play');
 const record = $('record');
 const line = $('line');
 const under = $('under');
-const thank = $<HTMLButtonElement>('thank');
+const offer = $<HTMLButtonElement>('offer');
 const toggle = $<HTMLButtonElement>('toggle');
 const seek = $<HTMLInputElement>('seek');
 const replay = $<HTMLButtonElement>('replay');
@@ -28,6 +28,7 @@ const themeColor = document.querySelector('meta[name="theme-color"]');
 const player = new Player();
 let log = store.read();
 let stage: Stage | null = null;
+const byFinger = matchMedia('(pointer: coarse)').matches;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -62,12 +63,20 @@ const write = (node: HTMLElement, text: string) => {
   if (node.textContent !== text) node.textContent = text;
 };
 
+function showOffer() {
+  const what = offerFor(summarise(log).days, player.status, byFinger, Date.now());
+  if (what) write(offer, what === 'share' ? 'Share card' : 'View my previous session');
+  offer.hidden = !what;
+  if (what) root.dataset.offer = what;
+  else delete root.dataset.offer;
+}
+
 let previous: Status | null = null;
 player.subscribe((p) => {
   const [main, sub] = caption(p.status);
   write(line, main);
   write(under, sub);
-  thank.hidden = p.status !== 'ended' || !countedToday();
+  showOffer();
 
   const fresh = p.time < 1 && !p.running;
   const goOn = p.time > 1 && p.status !== 'ended';
@@ -122,13 +131,13 @@ store.watch(() => {
   // Another tab moved the log on. Take its sessions unless this tab is the one listening.
   if (!player.running) log = store.read();
   showCount();
+  showOffer();
 });
 addEventListener('pagehide', () => player.time > 1 && previous !== 'idle' && save());
 document.addEventListener('visibilitychange', () => document.hidden && player.running && save());
 
 // ── Sessions, and the card for each day ───────────────────────────
 const noteFor = (key: string) => log.notes[key] ?? '';
-const byFinger = matchMedia('(pointer: coarse)').matches;
 /** A phone has better things to do than sway leaves behind an open card. */
 const quieten = () => byFinger && stage?.rest(logCard.open);
 logCard.addEventListener('close', quieten);
@@ -155,7 +164,8 @@ function openCard(key: string) {
   });
 }
 openLog.addEventListener('click', openSessions);
-thank.addEventListener('click', () => openCard(dayKey(Date.now())));
+// Once today counts it is the last day in the log, so both offers open the latest card.
+offer.addEventListener('click', () => openCard(summarise(log).days.at(-1)!.key));
 logCard.addEventListener('click', (e) => e.target === logCard && logCard.close());
 
 // ── The plate ───────────────────────────────────────────────────────

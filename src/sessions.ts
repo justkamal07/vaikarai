@@ -1,4 +1,5 @@
 /** The practice log. It lives in this browser's localStorage and goes nowhere else. */
+import type { Status } from './player';
 
 export const PRACTICE_DAYS = 48;
 /** What fits on a card at a size people can read. */
@@ -7,6 +8,8 @@ const KEY = 'vaikarai.v1';
 
 /** Shorter than this is a stray press, not a sitting. */
 export const MIN_SESSION_SECONDS = 60;
+/** On a phone, the day's card is offered once this much has been heard. */
+export const CARD_AFTER_SECONDS = 4 * 60;
 /** Hearing this much counts as the whole record. */
 const WHOLE = 0.8;
 /** Coming back within this gap continues the same sitting. */
@@ -95,6 +98,20 @@ export function summarise(log: Log): Summary {
     totalSeconds: kept.reduce((sum, s) => sum + s.listened, 0),
     recent: kept.toReversed(),
   };
+}
+
+/** Today's card, or the last sitting's. */
+export type Offer = 'share' | 'previous';
+
+/**
+ * What the button above the player offers. The end of the record offers today's card everywhere.
+ * A phone also offers it part-way through and, before today's practice, the previous session.
+ */
+export function offerFor(days: PracticeDay[], status: Status, onPhone: boolean, now: number): Offer | null {
+  const last = days.at(-1);
+  if (!last || status === 'error') return null; // The words about what went wrong need the room.
+  if (last.key === dayKey(now) && (status === 'ended' || (onPhone && last.listened >= CARD_AFTER_SECONDS))) return 'share';
+  return onPhone && status === 'idle' ? 'previous' : null;
 }
 
 /** One note a day, on that day's card. Clearing it takes it off again. */

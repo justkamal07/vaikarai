@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_LENGTH, PRACTICE_DAYS, cardFor, dayKey, emptyLog, heard, parseLog, resumePosition, summarise, withNote, type Log } from './sessions';
+import { CARD_AFTER_SECONDS, NOTE_LENGTH, PRACTICE_DAYS, cardFor, dayKey, emptyLog, heard, offerFor, parseLog, resumePosition, summarise, withNote, type Log } from './sessions';
+import type { Status } from './player';
 
 const DURATION = 1656;
 const at = (day: number, h = 4, m = 40) => new Date(2026, 0, day, h, m).getTime();
@@ -96,6 +97,28 @@ describe('practice log', () => {
     expect(cardFor(days, days[47]!.key)).toMatchObject({ n: 48, grown: { length: 48 } });
     expect(cardFor(days, days[49]!.key)).toMatchObject({ n: 2, grown: [days[48], days[49]] });
     expect(cardFor(days, '1999-01-01')).toBeNull();
+  });
+
+  it('offers the previous session, then today\u2019s card after four minutes, on a phone', () => {
+    const phone = (log: Log, status: Status, day = 2) => offerFor(summarise(log).days, status, true, at(day));
+    expect(phone(emptyLog(), 'idle')).toBeNull();
+    const before = listen(emptyLog(), 1, 1500);
+    expect(phone(before, 'idle')).toBe('previous');
+    expect(phone(before, 'playing')).toBeNull();
+    const short = listen(before, 2, CARD_AFTER_SECONDS - 1);
+    expect(phone(short, 'playing')).toBeNull();
+    const reached = listen(short, 2, 1);
+    for (const status of ['playing', 'paused', 'loading', 'ended', 'idle'] as const) expect(phone(reached, status)).toBe('share');
+    expect(phone(reached, 'error')).toBeNull();
+    expect(phone(reached, 'idle', 3)).toBe('previous');
+  });
+
+  it('offers a card only at the end of the record elsewhere', () => {
+    const { days } = summarise(listen(emptyLog(), 1, 1500));
+    expect(offerFor(days, 'playing', false, at(1))).toBeNull();
+    expect(offerFor(days, 'ended', false, at(1))).toBe('share');
+    expect(offerFor(days, 'ended', false, at(2))).toBeNull();
+    expect(offerFor(days, 'idle', false, at(2))).toBeNull();
   });
 
   it('keys days by local date', () => {

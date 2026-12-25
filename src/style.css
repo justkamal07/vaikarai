@@ -180,6 +180,9 @@ button {
   justify-items: center;
   gap: 0.15rem;
 }
+#say {
+  display: contents;
+}
 #caption {
   /* Held open while blank, so the controls stay put when play is pressed. */
   min-height: 2lh;
@@ -212,8 +215,19 @@ button {
 #caption span:empty {
   display: none;
 }
-#thank {
+#offer {
   margin: 0.4rem 0 0.1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #offer {
+    animation: offer 0.7s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}
+@keyframes offer {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
 }
 /* The end has a button to fit, so its two lines run together. */
 :root[data-record='ended'] #caption {
@@ -223,7 +237,7 @@ button {
   display: inline;
 }
 
-@media (min-width: 40rem) and (min-height: 30.01rem) {
+@media (min-width: 40rem) and (min-height: 30.01rem) and (pointer: fine) {
   :root[data-record='ended'] #words {
     grid-template-columns: auto auto;
     justify-content: center;
@@ -234,8 +248,68 @@ button {
   :root[data-record='ended'] #deck {
     grid-column: 1 / -1;
   }
-  #thank {
+  #offer {
     margin: 0 0 0.3rem;
+  }
+}
+
+/* On a phone the button can come and go while the record plays. The room for it is always
+   there, so the player under it never moves. */
+@media (pointer: coarse) {
+  #say {
+    width: 100%;
+    min-height: calc(1lh + 3.25rem);
+    display: grid;
+    justify-items: center;
+    align-content: end;
+  }
+  #caption {
+    min-height: 0;
+  }
+  :root[data-offer]:not([data-record='ended']) #under {
+    display: none;
+  }
+}
+/* A tablet has the width to put it beside the words instead. */
+@media (pointer: coarse) and (min-width: 40rem) and (min-height: 30.01rem) {
+  #words {
+    width: min(100% - 2.5rem, 34rem);
+  }
+  #say {
+    min-height: max(2lh, 2.75rem);
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    align-content: center;
+    column-gap: 1.25rem;
+  }
+  :root[data-offer]:not([data-record='ended']) #under {
+    display: block;
+  }
+  #caption:not(:has(span:not(:empty))) {
+    display: none;
+  }
+  #offer {
+    margin: 0;
+  }
+}
+/* A short phone has room for one or the other. */
+@media (pointer: coarse) and (max-aspect-ratio: 1/1) and (max-width: 39.99rem) and (max-height: 40rem),
+  (pointer: coarse) and (max-aspect-ratio: 1/1) and (max-width: 39.99rem) and (min-aspect-ratio: 10/16) {
+  #say {
+    min-height: max(2lh, 2.75rem);
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    align-content: center;
+    column-gap: 1rem;
+  }
+  :root[data-offer]:not([data-record='ended']) #caption,
+  :root[data-offer] #caption #under {
+    display: none;
+  }
+  #offer {
+    margin: 0;
   }
 }
 
@@ -407,6 +481,12 @@ button {
     width: min(16rem, var(--left) - 2rem);
     justify-items: start;
   }
+  #say {
+    justify-items: start;
+  }
+  #offer {
+    padding-inline: 0.9rem;
+  }
   #caption {
     text-align: left;
   }
@@ -438,6 +518,8 @@ button {
   :root:not([data-record='error']) #under {
     display: none;
   }
+}
+@media (max-height: 36rem) and (max-aspect-ratio: 1/1) and (pointer: fine) {
   #caption {
     min-height: 1lh;
   }
@@ -451,7 +533,7 @@ button {
   :root[data-record='ended'] #deck {
     grid-column: 1 / -1;
   }
-  #thank {
+  #offer {
     margin: 0;
     min-height: 2.5rem;
   }

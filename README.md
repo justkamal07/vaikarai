@@ -20,7 +20,7 @@ There is one screen, with no scrolling and no account.
 - **The bar** below shows the time played and the full length. Drag the brass bead to move through the record. The arrow at the end plays it from the beginning.
 - **The record** turns by hand too; one turn is 45 seconds.
 - **The sprig**, top right, opens your sessions. Each day you listen for a minute or more, one of 48 leaves turns green. It turns dark green once you have heard most of the record.
-- **Share card** makes a card for the day. Thank someone, or a moment, in your own words.
+- **Share card** makes a card for the day. Thank someone, or a moment, in your own words. The button appears when the record ends. On a phone it appears after four minutes of listening, and until you practise that day it reads **View my previous session** instead.
 - **Your cursor** is an oil lamp while the room is dark, and a breeze through the olive branches once it is light. On a phone, your finger is the breeze.
 
 Come back the same day and the record resumes where you stopped. Come back the next day and it starts from the beginning.
@@ -33,7 +33,7 @@ Come back the same day and the record resumes where you stopped. Come back the n
 
 <p>
   <img src="docs/phone-night.jpg" width="31%" alt="On a phone, before dawn, with the player bar below the gramophone" />
-  <img src="docs/phone-dawn.jpg" width="31%" alt="On a phone, at first light" />
+  <img src="docs/phone-dawn.jpg" width="31%" alt="On a phone, at first light, with the Share card button above the player" />
   <img src="docs/phone-card.jpg" width="31%" alt="Writing the day's card on a phone" />
 </p>
 
