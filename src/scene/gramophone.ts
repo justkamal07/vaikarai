@@ -23,6 +23,7 @@ import {
   Vector3,
   type CanvasTexture,
   type Material,
+  type Object3D,
   type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -219,6 +220,8 @@ export class Gramophone {
   readonly voiceAt: Vector3;
   readonly voiceTo: Vector3;
   readonly emberAt: Vector3;
+  /** The parts that turn, swing or press in. Everything else keeps still. */
+  readonly moving: Object3D[];
 
   private readonly turntable = new Group();
   private readonly arm = new Group();
@@ -451,6 +454,8 @@ export class Gramophone {
     this.voiceAt = horn.axis.getPointAt(0.66);
     this.emberAt = horn.axis.getPointAt(0.8);
     this.voiceTo = horn.mouth.clone().addScaledVector(horn.aim, 10);
+
+    this.moving = [this.turntable, this.arm, this.crank, this.plate, throat];
 
     // Outlines for the controls laid over the picture
     const [hw, hh] = [PLATE.w / 2, PLATE.h / 2];

@@ -150,10 +150,12 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
  * heaviest thing a page like this would normally download; this way they cost
  * a few kilobytes of shader.
  */
-export function bakeSurfaces(
+export async function bakeSurfaces(
   renderer: WebGLRenderer,
   resolution: number,
   reliefs: { petal: CanvasTexture; front: CanvasTexture; side: CanvasTexture },
+  /** Lets the page breathe between paintings. */
+  pause: () => Promise<void>,
 ) {
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -161,6 +163,7 @@ export function bakeSurfaces(
   quad.frustumCulled = false;
   scene.add(quad);
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const jobs: { material: RawShaderMaterial; target: WebGLRenderTarget }[] = [];
 
   const paint = (fragmentShader: string, uniforms: Record<string, IUniform>, w = resolution, h = resolution) => {
     const target = new WebGLRenderTarget(w, h, {
@@ -181,10 +184,7 @@ export function bakeSurfaces(
       depthTest: false,
       depthWrite: false,
     });
-    quad.material = material;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    material.dispose();
+    jobs.push({ material, target });
     return target.texture;
   };
 
@@ -210,7 +210,21 @@ export function bakeSurfaces(
     front: relief(reliefs.front, 7),
     side: relief(reliefs.side, 7),
   };
-  renderer.setRenderTarget(null);
+  await Promise.all(
+    jobs.map(({ material, target }) => {
+      quad.material = material;
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    }),
+  );
+  for (const { material, target } of jobs) {
+    await pause();
+    quad.material = material;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+  }
+  for (const { material } of jobs) material.dispose();
   quad.geometry.dispose();
   return result;
 }
@@ -219,4 +233,4 @@ export function bakeSurfaces(
 export const WOOD_TILE = 18;
 export const PLASTER_TILE = 44;
 
-export type Surfaces = ReturnType<typeof bakeSurfaces>;
+export type Surfaces = Awaited<ReturnType<typeof bakeSurfaces>>;

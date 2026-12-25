@@ -1,4 +1,5 @@
 import soundUrl from './audio/guided-gratitude-meditation.m4a?url';
+import lightUrl from './audio/guided-gratitude-meditation-light.m4a?url';
 import levelsUrl from './audio/levels.bin?url';
 
 export type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -6,6 +7,8 @@ export type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'erro
 /** Known up front so the page can speak before the file's metadata arrives. */
 export const SECONDS = 1656.3;
 const LEVELS_PER_SECOND = 10;
+/** Silence this long while playing means the connection was lost, not that it is slow. */
+const STUCK_MS = 9000;
 
 type Listener = (player: Player) => void;
 
@@ -24,17 +27,28 @@ export class Player {
   private levels: Uint8Array | null = null;
   private lastTick = 0;
   private pendingSeek = 0;
+  /** Where a finger is holding the bar or the record. The sound moves there when it lets go. */
+  private held: number | null = null;
+  private stuck = 0;
   private wanted = false;
 
   constructor() {
     const a = this.audio;
     a.preload = 'metadata';
-    a.src = soundUrl;
+    // Half the size, for phones: starts sooner and rides out weak signal.
+    a.src = matchMedia('(pointer: coarse)').matches ? lightUrl : soundUrl;
     a.addEventListener('playing', () => {
+      clearTimeout(this.stuck);
       this.lastTick = a.currentTime;
       this.set('playing');
     });
-    a.addEventListener('waiting', () => this.wanted && this.set('loading'));
+    a.addEventListener('waiting', () => {
+      if (!this.wanted) return;
+      this.set('loading');
+      clearTimeout(this.stuck);
+      this.stuck = window.setTimeout(() => this.revive(), STUCK_MS);
+    });
+    addEventListener('online', () => this.status === 'loading' && this.revive());
     a.addEventListener('pause', () => {
       if (a.ended) return;
       this.tick();
@@ -48,9 +62,12 @@ export class Player {
     });
     a.addEventListener('error', () => {
       // A failed metadata preload is silent; it only matters once someone presses play.
-      if (this.wanted) this.fail();
+      if (!this.wanted) return;
+      // Part-way through, a lost connection usually comes back. Try once more before saying so.
+      if (this.status === 'playing') this.revive();
+      else this.fail();
     });
-    a.addEventListener('timeupdate', () => this.tick());
+    a.addEventListener('timeupdate', () => !a.seeking && this.tick());
     a.addEventListener('seeking', () => (this.lastTick = a.currentTime));
     a.addEventListener('loadedmetadata', () => {
       if (this.pendingSeek) a.currentTime = this.pendingSeek;
@@ -64,7 +81,7 @@ export class Player {
     return Number.isFinite(this.audio.duration) ? this.audio.duration : SECONDS;
   }
   get time() {
-    return this.pendingSeek || this.audio.currentTime;
+    return this.held ?? (this.pendingSeek || this.audio.currentTime);
   }
   get progress() {
     return Math.min(1, this.time / this.duration);
@@ -80,7 +97,8 @@ export class Player {
 
   async play() {
     const a = this.audio;
-    if (this.status === 'error') a.load();
+    this.letGo();
+    if (this.status === 'error') this.reload();
     if (this.status === 'ended') a.currentTime = 0;
     this.wanted = true;
     this.set('loading');
@@ -99,6 +117,7 @@ export class Player {
 
   pause() {
     this.wanted = false;
+    clearTimeout(this.stuck);
     this.audio.pause();
     if (this.status === 'loading') this.set('paused');
   }
@@ -122,6 +141,36 @@ export class Player {
     } else this.pendingSeek = to;
     if (this.status === 'ended') this.status = 'paused';
     this.emit();
+  }
+
+  /** While a finger drags: the bar, the needle and the light follow, the sound stays put. */
+  hold(seconds: number) {
+    this.held = Math.min(this.duration - 0.5, Math.max(0, seconds));
+    this.emit();
+  }
+
+  /** The finger lets go. One jump, instead of one for every step of the drag. */
+  letGo() {
+    if (this.held === null) return false;
+    const to = this.held;
+    this.held = null;
+    this.seek(to);
+    return true;
+  }
+
+  /** Picks the sound up again from the same second. */
+  private revive() {
+    if (!this.wanted) return;
+    this.reload();
+    void this.play();
+    clearTimeout(this.stuck);
+    this.stuck = window.setTimeout(() => this.revive(), STUCK_MS);
+  }
+
+  private reload() {
+    // Loading again puts the element back to zero, so remember the place.
+    this.pendingSeek = this.audio.currentTime || this.pendingSeek;
+    this.audio.load();
   }
 
   /** Start fetching sound the moment someone reaches for the key. */
@@ -162,6 +211,7 @@ export class Player {
 
   private fail() {
     this.wanted = false;
+    clearTimeout(this.stuck);
     this.set('error');
   }
   private set(status: Status) {

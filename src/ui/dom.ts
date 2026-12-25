@@ -36,3 +36,9 @@ export const fullDateOf = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const timeOf = (ms: number) =>
   new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+export const spanOf = ({ startedAt, endedAt }: { startedAt: number; endedAt: number }) => {
+  const [from, to] = [timeOf(startedAt), timeOf(endedAt)];
+  if (from === to) return from;
+  // 4:32 to 5:00 am, but 11:50 am to 12:18 pm
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} to ${to}`;
+};

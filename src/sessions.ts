@@ -34,6 +34,8 @@ export interface PracticeDay {
   startedAt: number;
   listened: number;
   whole: boolean;
+  /** The day's longest sitting: when it began and when it ended. */
+  sitting: Session;
 }
 
 export interface Summary {
@@ -79,8 +81,9 @@ export function summarise(log: Log): Summary {
     if (day) {
       day.listened += s.listened;
       day.whole ||= s.whole;
+      if (s.listened > day.sitting.listened) day.sitting = s;
     } else {
-      byDay.set(key, { key, startedAt: s.startedAt, listened: s.listened, whole: s.whole });
+      byDay.set(key, { key, startedAt: s.startedAt, listened: s.listened, whole: s.whole, sitting: s });
     }
   }
   const days = [...byDay.values()].sort((a, b) => a.startedAt - b.startedAt);

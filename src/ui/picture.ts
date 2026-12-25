@@ -1,13 +1,13 @@
 import wallUrl from './wall.webp';
 import { PRACTICE_DAYS, type CardDay, type PracticeDay } from '../sessions';
 import { STEMS, leafShapes, leafState, stemPath } from './branch';
-import { fullDateOf } from './dom';
+import { fullDateOf, timeOf } from './dom';
 
 /** The card as a picture, in its own pixels: 4 by 5, which chats and feeds show uncropped. */
 export const PICTURE = { w: 1080, h: 1350 };
 const PAPER = { x: 80, y: 80, w: 920, h: 1190 };
 /** Where the note is written. The text field on screen sits exactly here. */
-export const NOTE = { x: 152, y: 384, w: 776, h: 436 };
+export const NOTE = { x: 152, y: 416, w: 776, h: 410 };
 export const LEADING = 1.26;
 
 const LATIN = '"Anek Latin Variable", "Anek Tamil Variable", sans-serif';
@@ -91,17 +91,20 @@ export const pictureReady = () =>
 export interface CardContent extends CardDay {
   note: string;
   noted: (day: PracticeDay) => boolean;
+  /** Still playing, so the day has a start but no end yet. */
+  listening: boolean;
 }
 
-/** With `writing`, the note's place is left clear for the text field on top. */
-export async function drawCard(canvas: HTMLCanvasElement, card: CardContent, writing: boolean) {
-  await Promise.all([pictureReady(), noteFontReady(card.note)]);
-  const room = await loadWall().catch(() => null);
-  canvas.width = PICTURE.w;
-  canvas.height = PICTURE.h;
-  const c = canvas.getContext('2d')!;
-  const { x, y, w, h } = PAPER;
+let blank: HTMLCanvasElement | null = null;
 
+/** Wall, paper and band: the same on every card and the slowest part to draw, so it is drawn once. */
+function blankCard(room: HTMLImageElement | null) {
+  if (blank) return blank;
+  const sheet = document.createElement('canvas');
+  sheet.width = PICTURE.w;
+  sheet.height = PICTURE.h;
+  const c = sheet.getContext('2d')!;
+  const { x, y, w, h } = PAPER;
   c.fillStyle = '#ead9bf';
   c.fillRect(0, 0, PICTURE.w, PICTURE.h);
   if (room) c.drawImage(room, 0, 0, PICTURE.w, PICTURE.h);
@@ -141,12 +144,34 @@ export async function drawCard(canvas: HTMLCanvasElement, card: CardContent, wri
   c.textAlign = 'right';
   c.fillText('வைகறை', NOTE.x + NOTE.w, y + 56);
   c.textAlign = 'left';
+  c.restore();
+  if (room) blank = sheet;
+  return sheet;
+}
+
+/** With `writing`, the note's place is left clear for the text field on top. */
+export async function drawCard(canvas: HTMLCanvasElement, card: CardContent, writing: boolean) {
+  await Promise.all([pictureReady(), noteFontReady(card.note)]);
+  const room = await loadWall().catch(() => null);
+  canvas.width = PICTURE.w;
+  canvas.height = PICTURE.h;
+  const c = canvas.getContext('2d')!;
+  const { x, y, w, h } = PAPER;
+
+  c.drawImage(blankCard(room), 0, 0);
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 5);
+  c.clip();
+  c.textBaseline = 'alphabetic';
 
   c.fillStyle = COLOR.ink;
   c.font = `700 88px ${LATIN}`;
-  c.fillText(`Day ${card.n} of ${PRACTICE_DAYS}`, NOTE.x - 4, 284);
+  c.fillText(`Day ${card.n} of ${PRACTICE_DAYS}`, NOTE.x - 4, 264);
   c.font = `420 34px ${LATIN}`;
-  c.fillText(fullDateOf(card.day.startedAt), NOTE.x, 334);
+  c.fillText(fullDateOf(card.day.startedAt), NOTE.x, 314);
+  const { startedAt, endedAt } = card.day.sitting;
+  c.fillText(`Started ${timeOf(startedAt)}${card.listening ? '' : `, ended ${timeOf(endedAt)}`}`, NOTE.x, 358);
 
   if (card.note && !writing) {
     const { size, lines } = fitNote(card.note);

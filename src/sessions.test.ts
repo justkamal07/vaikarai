@@ -28,6 +28,15 @@ describe('practice log', () => {
     expect(summarise(log).days.map((d) => d.key)).toEqual(['2026-01-01', '2026-01-02']);
   });
 
+  it('keeps the start and end of the longest sitting of the day', () => {
+    let log = emptyLog();
+    for (let i = 1; i <= 1500; i++) log = heard(log, 1, DURATION, at(1) + i * 1000);
+    log = listen(log, 1, 200, 21);
+    const { sitting } = summarise(log).days[0]!;
+    expect(sitting.startedAt).toBe(at(1));
+    expect(sitting.endedAt).toBe(at(1) + 1500 * 1000);
+  });
+
   it('ignores a stray press', () => {
     expect(summarise(listen(emptyLog(), 1, 12)).days).toHaveLength(0);
   });

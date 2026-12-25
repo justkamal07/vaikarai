@@ -76,6 +76,18 @@ body::after {
 :root[data-view='live'] #stage {
   opacity: 1;
 }
+.speed {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  max-width: calc(100% - 5rem);
+  padding: 0.4rem 0.6rem;
+  font: 12px/1.4 ui-monospace, monospace;
+  white-space: pre-wrap;
+  color: #fff;
+  background: rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
 /* On screen from the first paint, until the live scene has drawn itself over it. */
 #poster img {
   position: absolute;
@@ -184,6 +196,15 @@ button {
 }
 #caption span {
   display: block;
+}
+/* A moment's wait for sound is not worth a message. */
+:root[data-record='loading'] #caption {
+  animation: speak 0.4s 0.8s backwards;
+}
+@keyframes speak {
+  from {
+    opacity: 0;
+  }
 }
 #under {
   font-weight: 420;
@@ -709,6 +730,9 @@ button {
 }
 .step[hidden] {
   display: none;
+}
+.step[hidden] + h2 {
+  margin-left: 0.75rem; /* Without the arrow, the heading lines up with the text below it. */
 }
 .step:disabled {
   opacity: 0.3;

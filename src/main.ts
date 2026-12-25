@@ -128,12 +128,20 @@ document.addEventListener('visibilitychange', () => document.hidden && player.ru
 
 // ── Sessions, and the card for each day ───────────────────────────
 const noteFor = (key: string) => log.notes[key] ?? '';
+const byFinger = matchMedia('(pointer: coarse)').matches;
+/** A phone has better things to do than sway leaves behind an open card. */
+const quieten = () => byFinger && stage?.rest(logCard.open);
+logCard.addEventListener('close', quieten);
+
 function openSessions() {
-  renderLog(logCard, { summary: summarise(log), noteFor, onOpen: openCard });
+  const title = renderLog(logCard, { summary: summarise(log), noteFor, onOpen: openCard });
   if (!logCard.open) logCard.showModal();
+  title.focus({ preventScroll: true }); // Safari would otherwise ring the first thing it finds.
+  quieten();
 }
 function openCard(key: string) {
   if (!logCard.open) logCard.showModal();
+  quieten();
   renderCard(logCard, {
     days: summarise(log).days,
     key,
@@ -143,6 +151,7 @@ function openCard(key: string) {
       return store.write(log);
     },
     onBack: openSessions,
+    playing: () => player.running,
   });
 }
 openLog.addEventListener('click', openSessions);
@@ -165,7 +174,17 @@ replay.addEventListener('click', () => {
   if (!player.running) clunk(true);
   player.replay();
 });
-seek.addEventListener('input', () => windBy(Number(seek.value) - player.time));
+seek.addEventListener('input', () => {
+  const from = player.time;
+  player.hold(Number(seek.value));
+  stage?.turn(((player.time - from) / RECORD.secondsPerTurn) * Math.PI * 2);
+});
+// Browsers skip 'change' when a drag ends where it began, so the finger lifting counts too.
+for (const type of ['change', 'pointerup', 'pointercancel', 'blur'] as const) {
+  seek.addEventListener(type, () => {
+    if (player.letGo() && !player.running) save();
+  });
+}
 addEventListener('keydown', (e) => {
   if (logCard.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const onButton = e.target instanceof HTMLButtonElement;
@@ -208,12 +227,13 @@ record.addEventListener('pointermove', (e) => {
   const turn = angleDelta(grip.angle, angle);
   grip.angle = angle;
   grip.to = Math.min(player.duration - 1, Math.max(0, grip.to + secondsFromTurn(turn)));
-  player.seek(grip.to);
+  player.hold(grip.to);
   stage?.turn(turn);
 });
 const release = () => {
   if (!grip) return;
   grip = null;
+  player.letGo();
   record.classList.remove('held');
   save();
 };
@@ -252,7 +272,8 @@ async function mount() {
   const canvas = $<HTMLCanvasElement>('stage');
   try {
     const { Stage } = await import('./scene/stage');
-    const next = new Stage(canvas);
+    // A finger, not a cursor, means a phone or tablet: draw the light way.
+    const next = await Stage.create(canvas, byFinger);
     next.pulse = () => ({ progress: player.progress, running: player.running, level: player.level() });
     next.onLayout = onLayout;
     next.onRoom = (night) => {
@@ -264,10 +285,9 @@ async function mount() {
       themeColor?.setAttribute('content', top);
     };
     // The still shows full morning, so the room starts there and moves to wherever the record is.
-    next.setDay(1, true);
-    await next.prepare();
     next.setDay(dayFor(player));
     stage = next;
+    quieten();
     void player.loadLevels().then((levels) => levels && next.press(levels));
     next.onReady = () => {
       root.dataset.view = 'live';
@@ -301,5 +321,6 @@ async function mount() {
   }
 }
 void mount();
+if (new URLSearchParams(location.search).has('speed')) void import('./ui/speed').then(({ showSpeed }) => showSpeed(() => stage));
 
 if (import.meta.env.DEV) Object.assign(window, { player, stage: () => stage });

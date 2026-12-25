@@ -10,6 +10,8 @@ export interface CardOptions {
   /** Returns false when the browser would not store it. */
   keepNote: (key: string, note: string) => boolean;
   onBack: () => void;
+  /** Whether the record is playing now, so today has no end yet. */
+  playing: () => boolean;
 }
 
 const canSharePictures = () => {
@@ -21,7 +23,7 @@ const canSharePictures = () => {
 };
 
 /** One day's card: write on it, then send it. The picture on screen is the picture that is sent. */
-export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keepNote, onBack }: CardOptions) {
+export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keepNote, onBack, playing }: CardOptions) {
   const shares = canSharePictures();
   const root = el('div', 'card compose');
 
@@ -65,9 +67,11 @@ export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keep
   let card: CardDay;
   let ready: Promise<File> | null = null;
   let timer = 0;
+  let drawnWithNote = false;
   const content = (): CardContent => ({
     ...card,
     note: field.value.trim(),
+    listening: card.day.key === dayKey(Date.now()) && playing(),
     noted: (d) => (d.key === card.day.key ? !!field.value.trim() : !!noteFor(d.key)),
   });
 
@@ -76,6 +80,11 @@ export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keep
     const { style, weight, family } = noteFace(field.value);
     field.style.font = `${style} ${weight} ${((field.value ? size : Math.min(size, 60)) / PICTURE.w) * 100}cqw/${LEADING} ${family}`;
     return lines;
+  }
+
+  function paint() {
+    drawnWithNote = !!field.value.trim();
+    return drawCard(canvas, content(), true);
   }
 
   function keep() {
@@ -103,7 +112,7 @@ export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keep
     earlier.disabled = at <= 0;
     later.disabled = at >= days.length - 1;
     size();
-    void drawCard(canvas, content(), true).then(size);
+    void paint().then(size);
     make();
   }
 
@@ -120,12 +129,13 @@ export function renderCard(dialog: HTMLDialogElement, { days, key, noteFor, keep
       size();
     }
     ready = null;
+    // The words are the text field's own. The picture under them only changes when the olive comes or goes.
+    if (!!field.value.trim() !== drawnWithNote) paint();
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       keep();
-      void drawCard(canvas, content(), true);
       make();
-    }, 350);
+    }, 600);
   });
   field.addEventListener('blur', keep);
   dialog.addEventListener('close', keep, { once: true });

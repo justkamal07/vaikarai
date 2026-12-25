@@ -134,7 +134,7 @@ function seeded(seed: number) {
  */
 export class Grove {
   readonly target: WebGLRenderTarget;
-  private readonly scene = new Scene();
+  readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly branches: Branch[] = [];
   private readonly pose: InstancedBufferAttribute;
